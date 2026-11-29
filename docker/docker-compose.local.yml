@@ -55,6 +55,7 @@ services:
     environment:
       ENV: local
       DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
+      APP_DATABASE_URL: postgresql+psycopg://bikri_app:app@pg:5432/bikri
       REDIS_URL: redis://redis:6379/0
       CORS_ALLOW_ORIGINS: '["http://localhost:3000"]'
     ports:
@@ -73,6 +74,7 @@ services:
     environment:
       ENV: local
       DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
+      APP_DATABASE_URL: postgresql+psycopg://bikri_app:app@pg:5432/bikri
       REDIS_URL: redis://redis:6379/0
     depends_on:
       pg:

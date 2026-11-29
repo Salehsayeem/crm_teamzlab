@@ -1,13 +1,22 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    @model_validator(mode="after")
+    def _default_app_database_url(self) -> "Settings":
+        # runtime app-role connection defaults to the migration URL (P1.2 roles)
+        if not self.app_database_url:
+            self.app_database_url = self.database_url
+        return self
+
     env: str = "local"
     database_url: str = "postgresql+psycopg://bikri:bikri@localhost:5432/bikri"
+    app_database_url: str = ""
     redis_url: str = "redis://localhost:6379/0"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 
