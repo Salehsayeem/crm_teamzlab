@@ -13,8 +13,17 @@ TENANT_TABLES: list[str] = [
     "activities",
     "dues_accounts",
     "payments",
-    # P2.13+ appends: audit_logs, subscriptions, invoices, files, messages, channel_accounts
+    # P2.13+ appends: audit_logs, subscriptions, invoices, files
 ]
+
+# P2.14 (R-G6): tenant tables whose policies ship inside draft_0009 instead of
+# TENANT_TABLES — 0008 replays add_tenant_policy over TENANT_TABLES and runs
+# BEFORE draft_0009 creates these tables, so listing them here would break the
+# fresh-DB migration chain. Controller folds these into TENANT_TABLES (and
+# drops this registry) when re-chaining the drafts.
+DRAFT_POLICY_TABLES: frozenset[str] = frozenset(
+    {"channel_accounts", "messages", "lead_inbox"}
+)
 
 
 def add_tenant_policy(table: str) -> str:
