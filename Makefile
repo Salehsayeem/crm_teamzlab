@@ -1,6 +1,6 @@
 COMPOSE := docker compose -f docker/docker-compose.local.yml
 
-.PHONY: dev stop test lint migrate client
+.PHONY: dev stop test lint migrate seed client
 
 dev:
 	$(COMPOSE) up --build -d
@@ -20,6 +20,9 @@ lint:
 
 migrate:
 	cd backend && .venv/Scripts/python.exe -m alembic upgrade head
+
+seed:
+	cd backend && .venv/Scripts/python.exe -m scripts.seed
 
 client:
 	@echo "client generation lands with P3.3 (OpenAPI -> lib/api)"
