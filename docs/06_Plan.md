@@ -37,18 +37,18 @@
 
 ## Phase 2 — Core API (each task = router + schemas + service + tests)
 
-- [ ] **P2.1** Contacts CRUD + list (search, filter by owner/tag, cursor pagination), soft delete; dedupe unique constraint respected (`ERR_DUPLICATE_PHONE`) (FR-201).
-- [ ] **P2.2** Companies CRUD + contact↔company links (FR-202).
-- [ ] **P2.3** Custom fields: define + validate `custom` jsonb against definitions (FR-201); unknown/missing-required rejected with stable codes.
-- [ ] **P2.4** Import pipeline: template download (XLSX), upload → mapping preview → async Celery job → row-level errors → result report (FR-203, 05_Schema import tables). **Chaos-file test**: messy 500-row BD-style sheet, 0 silent losses (SRS §7).
-- [ ] **P2.5** Export: CSV of all contacts, ≤10k/request chunked (NFR-10); async for big workspaces; audit-logged (`export.run`, FR-905). Chunked path is the anti-lock-in promise — do not ship without it (SRS §8.9).
-- [ ] **P2.6** Bulk actions: assign owner, tag, soft-delete (FR-206).
-- [ ] **P2.7** Pipelines + stages API incl. reorder (transaction) + sample-pipeline templates for onboarding (FR-301).
-- [ ] **P2.8** Deals API: CRUD, stage move (open→open), won (sets closed_at; emits dues-creation hook), lost (reason required, DB CHECK), list filters (FR-302/306/307). Duplicate-move idempotency test.
+- [x] **P2.1** Contacts CRUD + list (search, filter by owner/tag, cursor pagination), soft delete; dedupe unique constraint respected (`ERR_DUPLICATE_PHONE`) (FR-201). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.2** Companies CRUD + contact↔company links (FR-202). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.3** Custom fields: define + validate `custom` jsonb against definitions (FR-201); unknown/missing-required rejected with stable codes. → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.4** Import pipeline: template download (XLSX), upload → mapping preview → async Celery job → row-level errors → result report (FR-203, 05_Schema import tables). **Chaos-file test**: messy 500-row BD-style sheet, 0 silent losses (SRS §7). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.5** Export: CSV of all contacts, ≤10k/request chunked (NFR-10); async for big workspaces; audit-logged (`export.run`, FR-905). Chunked path is the anti-lock-in promise — do not ship without it (SRS §8.9). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.6** Bulk actions: assign owner, tag, soft-delete (FR-206). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.7** Pipelines + stages API incl. reorder (transaction) + sample-pipeline templates for onboarding (FR-301). → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
+- [x] **P2.8** Deals API: CRUD, stage move (open→open), won (sets closed_at; emits dues-creation hook), lost (reason required, DB CHECK), list filters (FR-302/306/307). Duplicate-move idempotency test. → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
 - [ ] **P2.9** Plan limits service: counts contacts/seats/pipelines per plan (BRS §6), Redis-cached 60s; enforced server-side in contact/member/pipeline creation (FR-902); 14-day trial logic (FR-904).
-- [ ] **P2.10** Activities API: tasks CRUD + done/undo, calls with outcome/duration, notes; **Today query** (assignee=me, overdue→due-today ordered) (FR-401/402/404). Query-count assertion test.
+- [x] **P2.10** Activities API: tasks CRUD + done/undo, calls with outcome/duration, notes; **Today query** (assignee=me, overdue→due-today ordered) (FR-401/402/404). Query-count assertion test. → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
 - [ ] **P2.11** Dashboard aggregates: 4 KPI numbers + funnel (stage counts × probability), single query each, <1.5s (FR-801/802). Uses workspace currency only (05_Schema §1).
-- [ ] **P2.12** Dues + payments: create (from deal or standalone), payment entry with **overpayment trigger** (05_Schema), balance always derived; aging buckets; statement data endpoint (FR-601/602/603). Table-driven money tests incl. concurrent payment race.
+- [x] **P2.12** Dues + payments: create (from deal or standalone), payment entry with **overpayment trigger** (05_Schema), balance always derived; aging buckets; statement data endpoint (FR-601/602/603). Table-driven money tests incl. concurrent payment race. → done <wave-1 agent commits merged; integration 0df228c; suite 358/0 hermetic on real PG18>
 - [ ] **P2.13** Files API: signed-URL upload/download, MIME sniff, 10MB cap (04_TRD §4.5).
 - [ ] **P2.14** WhatsApp integration: channel connect (embedded signup stub), inbound webhook (signature verify + `wa_message_id` idempotency), contact match/create, lead-inbox entry, outbound send + template send; capture-to-deal heuristic name (fallback phone) (FR-501/503). Mock-Meta tests; live-sandbox task gated on real WABA (ops dependency).
 - [ ] **P2.15** Audit logging: middleware + service writes for login, deletes, exports, permission changes, impersonation (FR-905); audit query API (Owner only).
