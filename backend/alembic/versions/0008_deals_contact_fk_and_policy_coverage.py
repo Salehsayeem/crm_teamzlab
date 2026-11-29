@@ -13,7 +13,6 @@ Create Date: 2026-11-29
 from collections.abc import Sequence
 
 from alembic import op
-from app.db.rls import TENANT_TABLES, add_tenant_policy
 
 revision: str = "0008"
 down_revision: str | None = "0007"
@@ -22,11 +21,10 @@ depends_on: str | None | Sequence[str] = None
 
 
 def upgrade() -> None:
-    # policy coverage first: bikri_app must read deals to validate the FK below
-    for table in TENANT_TABLES:
-        op.execute(f"DROP POLICY IF EXISTS tenant_isolation ON {table}")
-        op.execute(add_tenant_policy(table))
-
+    # scope: ONLY the deals FK (R-P18 — this migration must not iterate the
+    # mutable TENANT_TABLES registry: channel_accounts/messages/lead_inbox do
+    # not exist yet at this point; their policies ship in 0010 via
+    # DRAFT_POLICY_TABLES)
     op.execute(
         "UPDATE deals SET contact_id = NULL "
         "WHERE contact_id IS NOT NULL AND contact_id NOT IN (SELECT id FROM contacts)"
@@ -39,10 +37,3 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("ALTER TABLE deals DROP CONSTRAINT IF EXISTS fk_deals_contact_id_contacts")
-    for table in TENANT_TABLES:
-        op.execute(f"DROP POLICY IF EXISTS tenant_isolation ON {table}")
-        op.execute(
-            f"CREATE POLICY tenant_isolation ON {table} "
-            f"USING (tenant_id = current_setting('app.tenant_id', true)::uuid) "
-            f"WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid)"
-        )

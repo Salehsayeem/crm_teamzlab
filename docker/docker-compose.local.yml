@@ -54,6 +54,7 @@ services:
       dockerfile: docker/backend.Dockerfile
     environment:
       ENV: local
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-change-this-secret}
       DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
       APP_DATABASE_URL: postgresql+psycopg://bikri_app:app@pg:5432/bikri
       REDIS_URL: redis://redis:6379/0
@@ -73,6 +74,7 @@ services:
     command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
     environment:
       ENV: local
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-change-this-secret}
       DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
       APP_DATABASE_URL: postgresql+psycopg://bikri_app:app@pg:5432/bikri
       REDIS_URL: redis://redis:6379/0
@@ -89,6 +91,7 @@ services:
     command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info
     environment:
       ENV: local
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-change-this-secret}
       DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
       REDIS_URL: redis://redis:6379/0
     depends_on:

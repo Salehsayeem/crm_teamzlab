@@ -1,6 +1,6 @@
 """draft whatsapp (P2.14): channel_accounts, messages, lead_inbox
 
-DRAFT: controller re-chains. Tables mirror 05_Schema §2 "Phase 2 — Messaging";
+chained in wave-2 integration (0010). Tables mirror 05_Schema §2 "Phase 2 — Messaging";
 lead_inbox is ruled in (R-G1) — 05_Schema has no inbox table, the FR-501
 capture flow parks one entry per inbound message for triage (P3.13 UI).
 wa_message_id carries a partial UNIQUE index (nulls excluded) as the webhook
@@ -19,8 +19,8 @@ import sqlalchemy as sa
 from alembic import op
 from app.db.rls import add_tenant_policy
 
-revision: str = "draft_0009"
-down_revision: str | None = "0008"
+revision: str = "0010"
+down_revision: str | None = "0009"
 branch_labels: str | None = None
 depends_on: str | None | Sequence[str] = None
 

@@ -503,21 +503,34 @@ def test_dues_status_written_off_storable(pg_engines, migrated_db):  # noqa: F81
     from sqlalchemy import text
 
     tid = str(uuid.uuid4())
+    cid = str(uuid.uuid4())
+    uid = str(uuid.uuid4())
     did = str(uuid.uuid4())
     with admin.begin() as conn:
         conn.execute(
             text("INSERT INTO workspaces (id, name) VALUES (:t, 'W')"), {"t": tid}
         )
         conn.execute(
+            text("INSERT INTO users (id, phone) VALUES (:u, :p) ON CONFLICT DO NOTHING"),
+            {"u": uid, "p": "+8801700000399"},
+        )
+        conn.execute(
+            text("INSERT INTO contacts (id, tenant_id, name, created_by) VALUES (:c, :t, 'C', :u)"),
+            {"c": cid, "t": tid, "u": uid},
+        )
+        conn.execute(
             text(
-                "INSERT INTO dues_accounts (id, tenant_id, title, total, status) "
-                "VALUES (:d, :t, 'D', 100.00, 'written_off')"
+                "INSERT INTO dues_accounts (id, tenant_id, contact_id, created_by,"
+                " title, total, status)"
+                " VALUES (:d, :t, :c, :u, 'D', 100.00, 'written_off')"
             ),
-            {"d": did, "t": tid},
+            {"d": did, "t": tid, "c": cid, "u": uid},
         )
         stored = conn.execute(
             text("SELECT status FROM dues_accounts WHERE id = :d"), {"d": did}
         ).scalar()
         assert stored == "written_off"
         conn.execute(text("DELETE FROM dues_accounts WHERE id = :d"), {"d": did})
+        conn.execute(text("DELETE FROM contacts WHERE id = :c"), {"c": cid})
+        conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": uid})
         conn.execute(text("DELETE FROM workspaces WHERE id = :t"), {"t": tid})
