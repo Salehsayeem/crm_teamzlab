@@ -103,9 +103,9 @@ def test_draft_migration_spec():
         / "versions"
         / "draft_0011_billing.py"
     ).read_text(encoding="utf-8")
-    assert 'revision: str = "draft_0011"' in src
-    assert 'down_revision: str | None = "0010"' in src
-    assert "DRAFT: controller re-chains" in src
+    assert 'revision: str = "0013"' in src
+    assert 'down_revision: str | None = "0012"' in src
+    assert "chained in wave-3 integration (0013)" in src
     assert "sa.Numeric(14, 2)" in src
     assert 'add_tenant_policy("subscriptions")' in src
     assert 'add_tenant_policy("invoices")' in src
