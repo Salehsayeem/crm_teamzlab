@@ -20,7 +20,7 @@
 ## Phase 0 — Scaffold (foundation)
 
 - [x] **P0.1** Monorepo scaffold per 04_TRD §2: `backend/` (FastAPI + pyproject), `frontend/` (Next.js 15 TS strict + Tailwind 4 + pnpm), `e2e/`, `docker/`, `.github/workflows/`. Empty `/healthz` route. → done <commit 6aaaf2b; docker/ + .github land with P0.2/P0.3; tailwind pinned 4.0.9 (Node 24 scanner fix, ruling R-P01)>
-- [ ] **P0.2** `docker-compose.local.yml`: pg16, redis74, minio, mailhog, api, worker, beat, frontend. `make dev` one-command up; seed script stub.
+- [x] **P0.2** `docker-compose.local.yml`: pg16, redis74, minio, mailhog, api, worker, beat, frontend. `make dev` one-command up; seed script stub. → done <commit 3ca7ca1; compose verified by inspection — Docker absent (R-P03); live boot owner-run>
 - [ ] **P0.3** CI: ruff + mypy + pytest; eslint + tsc + vitest; Playwright smoke stub. All green on empty repo. pip-audit + npm audit wired (warn-only until M2).
 - [ ] **P0.4** Config layer: pydantic-settings env loading; secrets env-only; CORS allowlist; Graph API version + provider keys as placeholders. `.env.example` committed, `.env` gitignored.
 - [ ] **P0.5** Lock exact patch versions in `pnpm-lock.yaml` + `uv.lock`/`requirements.txt`; backfill the table in 04_TRD §1 → done <note the pins>.
