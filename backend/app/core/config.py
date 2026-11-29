@@ -14,9 +14,24 @@ class Settings(BaseSettings):
             self.app_database_url = self.database_url
         return self
 
+    @model_validator(mode="after")
+    def _require_jwt_secret(self) -> "Settings":
+        # secrets env-only (hard rule 10); tests set JWT_SECRET in conftest
+        if not self.jwt_secret:
+            raise ValueError("JWT_SECRET must be set (env)")
+        return self
+
     env: str = "local"
     database_url: str = "postgresql+psycopg://bikri:bikri@localhost:5432/bikri"
     app_database_url: str = ""
+    jwt_secret: str = ""
+    jwt_alg: str = "HS256"
+    access_ttl_minutes: int = 15
+    refresh_ttl_days: int = 30
+    otp_ttl_minutes: int = 5
+    otp_max_attempts: int = 5
+    otp_cooldown_seconds: int = 60
+    trial_days: int = 14
     redis_url: str = "redis://localhost:6379/0"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 
