@@ -37,7 +37,7 @@ def test_tenant_tables_cover_all_tenant_tables():
     migration, R-G6 — the controller folds them into TENANT_TABLES at
     re-chain)."""
     from app.db.base import Base
-    from app.db.rls import TENANT_TABLES, DRAFT_POLICY_TABLES
+    from app.db.rls import DRAFT_POLICY_TABLES, TENANT_TABLES
 
     with_tenant = {
         name
