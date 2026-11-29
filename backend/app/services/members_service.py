@@ -1,7 +1,7 @@
 """Members flows (FR-103/104): invite, join, role change, deactivate.
 
-Seat limits are the Phase-1 stub (BRS §6); the cached limits service
-lands with P2.9."""
+Seat limits come from the plan-limits service (BRS §6, P2.9); the invite
+check is trial-aware (FR-904)."""
 
 import uuid
 from datetime import datetime, timezone
@@ -13,18 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.responses import ApiError
 from app.core.security import create_invite_token, decode_invite_token
 from app.models import User, UserMembership, Workspace
-
-PLAN_USER_LIMITS: dict[str, int | None] = {
-    "free": 2,
-    "starter": 5,
-    "pro": None,  # unlimited
-    "business": None,  # unlimited
-}
+from app.services.limits_service import effective_plan, limit_for
 
 
 def can_add_user(plan: str, active_members: int) -> bool:
-    """Seat-limit stub (BRS §6); P2.9 replaces with the limits service."""
-    limit = PLAN_USER_LIMITS.get(plan, PLAN_USER_LIMITS["free"])
+    """Seat cap per plan (BRS §6) — the table lives in limits_service."""
+    limit = limit_for(plan, "users")
     return limit is None or active_members < limit
 
 
@@ -57,7 +51,7 @@ async def invite(
 ) -> dict[str, Any]:
     ws = await _workspace(session, tenant_id)
     active = await _active_member_count(session, tenant_id)
-    if not can_add_user(ws.plan, active):
+    if not can_add_user(effective_plan(ws.plan, ws.trial_ends_at), active):
         raise ApiError("ERR_SEAT_LIMIT", "plan seat limit reached", 403)
     existing_user = await session.execute(
         select(User).where(

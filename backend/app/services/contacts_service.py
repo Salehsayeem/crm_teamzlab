@@ -33,7 +33,8 @@ from app.db.base import utcnow
 from app.db.repository import TenantRepository
 from app.db.session import schedule_dispatch
 from app.models.contacts import Company, Contact, CustomField, ImportJob, ImportRowError
-from app.models.workspace import UserMembership
+from app.models.workspace import UserMembership, Workspace
+from app.services.limits_service import effective_plan, enforce_limit, limit_for
 from app.tasks.base import run_in_tenant
 
 # ---------------------------------------------------------------------------
@@ -585,6 +586,7 @@ async def create_contact(
     name = str(payload.get("name") or "").strip()
     if not name:
         raise ApiError("ERR_VALIDATION", "name is required", 400)
+    await enforce_limit(session, tenant_id, "contacts")  # FR-902, BRS §6
     defs = await _field_defs(session, tenant_id, "contact")
     contact = Contact(
         tenant_id=repo.tenant_id,  # tenant from JWT only — never client input
@@ -1031,6 +1033,24 @@ async def list_import_errors(
     ]
 
 
+def _remaining_contact_slots(session: Any, tenant_id: uuid.UUID) -> int | None:
+    """Plan contact cap minus live contacts (None = unlimited or no workspace)."""
+    ws = session.execute(
+        select(Workspace).where(Workspace.id == tenant_id)
+    ).scalars().first()
+    if ws is None:
+        return None
+    limit = limit_for(effective_plan(ws.plan, ws.trial_ends_at), "contacts")
+    if limit is None:
+        return None
+    live = session.execute(
+        select(func.count())
+        .select_from(Contact)
+        .where(Contact.tenant_id == tenant_id, Contact.deleted_at.is_(None))
+    ).scalar_one()
+    return limit - int(live)
+
+
 def run_import(
     session: Any,  # sync Session (Celery worker path; R-P09 transaction pooling)
     tenant_id: uuid.UUID,
@@ -1064,6 +1084,7 @@ def run_import(
     company_cache: dict[str, uuid.UUID] = {}
     error_rows: list[ImportRowError] = []
     runtime_fails = 0
+    remaining = _remaining_contact_slots(session, repo.tenant_id)  # R-E6: rows past the cap fail
 
     def flush_error(row_number: int, code: str, raw: str | None, column: str | None) -> None:
         error_rows.append(
@@ -1083,6 +1104,10 @@ def run_import(
                 flush_error(
                     e["row_number"], e["error_code"], e.get("raw_value"), e.get("column_name")
                 )
+            continue
+        if remaining is not None and remaining <= 0:
+            runtime_fails += 1
+            flush_error(outcome.row_number, "ERR_CONTACT_LIMIT", None, None)
             continue
         d = outcome.data
         company_id = None
@@ -1127,6 +1152,9 @@ def run_import(
             flush_error(
                 outcome.row_number, "ERR_DUPLICATE_PHONE", d.get("primary_phone"), "primary_phone"
             )
+        else:
+            if remaining is not None:
+                remaining -= 1
     for row_error in error_rows:
         session.add(row_error)
     job.total_rows = counts["total"]

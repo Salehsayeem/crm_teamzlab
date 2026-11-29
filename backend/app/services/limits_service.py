@@ -1,0 +1,93 @@
+"""Plan limits (BRS §6, FR-902/904): caps for seats/contacts/pipelines and the
+14-day Pro trial. Enforced server-side at creation paths (members invite,
+create_contact, import worker, create_pipeline).
+
+Counts cache for 60s through get_ttl_store() (core/stores.py): the first hit
+in a window recomputes from the DB, later hits serve the cached value — the
+Redis store (lands with messaging) makes the window shared across workers."""
+
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.responses import ApiError
+from app.core.stores import get_ttl_store
+from app.db.repository import TenantRepository
+from app.models import Contact, Pipeline, Workspace
+
+CACHE_TTL = 60  # seconds — cap decisions may lag reality by this much (R-E7)
+
+# BRS §6; None = unlimited. Unknown plans fall back to Free (deny-safe, R-E4).
+LIMITS: dict[str, dict[str, int | None]] = {
+    "free": {"users": 2, "contacts": 250, "pipelines": 1},
+    "starter": {"users": 5, "contacts": None, "pipelines": None},
+    "pro": {"users": None, "contacts": None, "pipelines": None},
+    "business": {"users": None, "contacts": None, "pipelines": None},
+}
+TRIAL_PLAN = "pro"  # FR-904: 14-day trial = Pro features
+
+_MODELS: dict[str, Any] = {"contacts": Contact, "pipelines": Pipeline}
+_LIVE: dict[str, Any] = {
+    "contacts": Contact.deleted_at.is_(None),  # R-E5: live rows only
+    "pipelines": Pipeline.archived_at.is_(None),
+}
+_LIMIT_ERRORS: dict[str, str] = {
+    "contacts": "ERR_CONTACT_LIMIT",
+    "pipelines": "ERR_PIPELINE_LIMIT",
+}
+_LIMIT_MESSAGES: dict[str, str] = {
+    "contacts": "contact limit reached for the plan",
+    "pipelines": "pipeline limit reached for the plan",
+}
+
+_cache: dict[str, int] = {}
+
+
+def trial_active(trial_ends_at: datetime | None, now: datetime | None = None) -> bool:
+    """Trial runs while trial_ends_at is in the future (None = no trial)."""
+    if trial_ends_at is None:
+        return False
+    return trial_ends_at > (now if now is not None else datetime.now(timezone.utc))
+
+
+def effective_plan(plan: str, trial_ends_at: datetime | None, now: datetime | None = None) -> str:
+    return TRIAL_PLAN if trial_active(trial_ends_at, now) else (plan or "free")
+
+
+def limit_for(plan: str, resource: str) -> int | None:
+    return LIMITS.get(plan, LIMITS["free"]).get(resource)
+
+
+async def cached_count(key: str, fetch: Callable[[], Awaitable[int]]) -> int:
+    """TTL-gated count: hit() == 1 means first call in the window → recompute."""
+    if get_ttl_store().hit(key, CACHE_TTL) > 1 and key in _cache:
+        return _cache[key]
+    count = await fetch()
+    _cache[key] = count
+    return count
+
+
+async def enforce_limit(session: AsyncSession, tenant_id: uuid.UUID, resource: str) -> None:
+    """Raise 403 when the workspace's (trial-aware) plan cap is reached."""
+    res = await session.execute(select(Workspace).where(Workspace.id == tenant_id))
+    ws = res.scalar_one_or_none()
+    plan = effective_plan(ws.plan, ws.trial_ends_at) if ws is not None else "free"
+    limit = limit_for(plan, resource)
+    if limit is None:
+        return
+    repo = TenantRepository(session, tenant_id)
+    model = _MODELS[resource]
+    stmt = repo.tenant_filter(model, select(func.count()).select_from(model)).where(
+        _LIVE[resource]
+    )
+
+    async def fetch() -> int:
+        row = await session.execute(stmt)
+        return int(row.scalar_one())
+
+    count = await cached_count(f"limits:{tenant_id}:{resource}:{plan}", fetch)
+    if count >= limit:
+        raise ApiError(_LIMIT_ERRORS[resource], _LIMIT_MESSAGES[resource], 403)
