@@ -23,7 +23,7 @@
 - [x] **P0.2** `docker-compose.local.yml`: pg16, redis74, minio, mailhog, api, worker, beat, frontend. `make dev` one-command up; seed script stub. → done <commit 3ca7ca1; compose verified by inspection — Docker absent (R-P03); live boot owner-run>
 - [x] **P0.3** CI: ruff + mypy + pytest; eslint + tsc + vitest; Playwright smoke stub. All green on empty repo. pip-audit + npm audit wired (warn-only until M2). → done <commit 1a562bd; workflow verified by inspection — first proof is the push-triggered run>
 - [x] **P0.4** Config layer: pydantic-settings env loading; secrets env-only; CORS allowlist; Graph API version + provider keys as placeholders. `.env.example` committed, `.env` gitignored. → done <commit 349777b; 3 config tests RED to GREEN; full backend suite green 6/6>
-- [ ] **P0.5** Lock exact patch versions in `pnpm-lock.yaml` + `uv.lock`/`requirements.txt`; backfill the table in 04_TRD §1 → done <note the pins>.
+- [x] **P0.5** Lock exact patch versions in `pnpm-lock.yaml` + `uv.lock`/`requirements.txt`; backfill the table in 04_TRD §1 → done <commit b8b8f77; pins recorded in 04_TRD §1.1; uv.lock n/a — requirements.txt is the pinned backend lockfile>
 
 ## Phase 1 — DB & Auth (everything else depends on this)
 
