@@ -33,7 +33,7 @@
 - [x] **P1.4** Tenant-leak tests: per Phase-1 resource — no-`app.tenant_id` → 0 rows; tenant-A token reading tenant-B id → 404/403 (05_Schema §3). **CI-blocking.** → done <commit 7375763; 5 leak tests (2 API-level via tenant_session); local = skipped (R-P06), CI = the gate>
 - [x] **P1.5** Auth API: OTP request/verify (hashed codes, 5-min TTL, 60s cooldown, 5 attempts), signup→workspace+trial creation, login, refresh rotation w/ reuse-detection, switch-workspace, logout-all (05_Schema §3 flow). Service-level tests for OTP/cooldown/family-revocation. → done <commit e66ab67; 20 new tests (12 logic + 2 store + 6 API contract), suite 42/42 + 5 CI-bound skips; DB flows execute in CI (R-P06); deps pinned per R-P07>
 - [x] **P1.6** Members API: invite by phone/email (link token), join, role change, deactivate (FR-103/104); seat-count enforcement stub wired to plan limits (real limits in P2.9). → done <commit 8688584; 6 logic tests + 4 API contract tests, suite 52/52 + 5 CI-bound skips; DB flows execute in CI (R-P06)>
-- [ ] **P1.7** Permission matrix service: role → allowed actions map (FR-901) as pure functions + table-driven tests. No endpoints use it yet — they will in Phase 2.
+- [x] **P1.7** Permission matrix service: role → allowed actions map (FR-901) as pure functions + table-driven tests. No endpoints use it yet — they will in Phase 2. → done <commit ddebea4; 34 table-driven cases RED->GREEN, suite 86/86 + 5 CI-bound skips; consumed by Phase 2 routers>
 
 ## Phase 2 — Core API (each task = router + schemas + service + tests)
 
