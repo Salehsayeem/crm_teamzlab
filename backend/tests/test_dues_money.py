@@ -7,7 +7,6 @@ dues row. Aging buckets per FR-603 (R-D2: current / 1–30 / 31–60 / 61–90 /
 90+ days past due). Gates per 02_AppFlow §2 (R-D1)."""
 
 import asyncio
-import importlib
 import os
 import threading
 import uuid
@@ -19,6 +18,7 @@ import pytest
 from sqlalchemy import CheckConstraint, Numeric, text
 from sqlalchemy.exc import DBAPIError
 
+from app.db.session import SessionLocal
 from tests.db_fixture import migrated_db, pg_engines  # noqa: F401
 
 D = Decimal
@@ -412,7 +412,7 @@ def test_concurrent_double_pay_exactly_one_fails(pg_engines, dues_seed):  # noqa
 
 def test_dues_rls_no_tenant_guc_zero_rows(pg_engines, dues_seed):  # noqa: F811
     _admin, app_engine = pg_engines
-    with app_engine.connect() as conn:
+    with app_engine.begin() as conn:
         assert conn.execute(text("SELECT count(*) FROM dues_accounts")).scalar() == 0
         assert conn.execute(text("SELECT count(*) FROM payments")).scalar() == 0
 
@@ -431,18 +431,16 @@ def test_add_payment_maps_overpay_and_derives_balance(pg_engines, dues_seed):  #
     """Service path on the real DB: payment lands, balance derives, overpay
     surfaces as ERR_OVERPAY (ApiError), the settling payment commits."""
     _admin, app_engine = pg_engines
-    os.environ["APP_DATABASE_URL"] = str(app_engine.url)
-    import app.core.tenant as tenant_mod
-    import app.db.session as session_mod
+    os.environ["APP_DATABASE_URL"] = os.environ["TEST_APP_DATABASE_URL"]
+    from app.db.session import reset_engines
 
-    importlib.reload(session_mod)
-    importlib.reload(tenant_mod)
+    reset_engines()
     from app.core.responses import ApiError
     from app.db.repository import TenantRepository
     from app.services import dues_service
 
     async def scenario() -> None:
-        async with session_mod.SessionLocal() as session:
+        async with SessionLocal() as session:
             async with session.begin():
                 await session.execute(
                     text(f"SET LOCAL app.tenant_id = '{dues_seed['tenant']}'")
@@ -492,6 +490,7 @@ def test_add_payment_maps_overpay_and_derives_balance(pg_engines, dues_seed):  #
         asyncio.run(scenario())
     finally:
         os.environ.pop("APP_DATABASE_URL", None)
-        importlib.reload(session_mod)
-        importlib.reload(tenant_mod)
+        from app.db.session import reset_engines
+
+        reset_engines()
     assert _paid_total(_admin) == D("100.00")

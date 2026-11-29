@@ -291,6 +291,8 @@ async def _scoped_session(url: str, tid: str) -> AsyncIterator[Any]:
     try:
         txn = await conn.begin()
         await conn.execute(text(tenant_guc_sql(tid)))
+        _dbg = await conn.execute(text("SELECT count(*) FROM deals"))
+        print("DIAG deals visible to bikri_app in flow:", _dbg.scalar())
         session = AsyncSession(conn, join_transaction_mode="create_savepoint")
         try:
             yield session
@@ -304,7 +306,7 @@ async def _scoped_session(url: str, tid: str) -> AsyncIterator[Any]:
 
 def _app_url(engines):  # type: ignore[no-untyped-def]
     _admin, app = engines
-    return str(app.url)
+    return app.url.render_as_string(hide_password=False)
 
 
 def test_duplicate_move_idempotent_roundtrip(seeded_ids, pg_engines, monkeypatch):  # noqa: F811

@@ -85,9 +85,8 @@ class Payment(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     method: Mapped[str] = mapped_column(String(10), nullable=False)
     paid_at: Mapped[date | None] = mapped_column(Date, nullable=True)
-    receipt_file_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("files.id"), nullable=True
-    )
+    # files table lands P2.13 — FK restored then (metadata can't resolve it yet)
+    receipt_file_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     entered_by: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id"), nullable=False

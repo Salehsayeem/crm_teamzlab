@@ -470,22 +470,20 @@ def test_activity_lifecycle_roundtrip(activities_db, pg_engines):  # noqa: F811
 
 def test_activities_rls_leak(activities_db, pg_engines):  # noqa: F811
     from sqlalchemy import text
-    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.exc import ProgrammingError
 
     _admin, app_engine = pg_engines
 
-    with app_engine.connect() as conn:
+    with app_engine.begin() as conn:
         # (a) no app.tenant_id → 0 rows
         assert conn.execute(text("SELECT count(*) FROM activities")).scalar() == 0
         # (b) tenant B's GUC → 0 rows (all seeds are tenant A)
-        with conn.begin():
-            conn.execute(text(f"SET LOCAL app.tenant_id = '{TENANT_B}'"))
-            assert conn.execute(text("SELECT count(*) FROM activities")).scalar() == 0
+        conn.execute(text(f"SET LOCAL app.tenant_id = '{TENANT_B}'"))
+        assert conn.execute(text("SELECT count(*) FROM activities")).scalar() == 0
         # (c) writing another tenant's row while scoped to A violates the policy
-        with conn.begin():
-            conn.execute(text(f"SET LOCAL app.tenant_id = '{TENANT_A}'"))
-            row = _act(
-                "aaaaaaaa-0000-4000-8000-000000000009", tenant_id=TENANT_B
-            )
-            with pytest.raises(IntegrityError):
-                conn.execute(text(ACTIVITY_INSERT), row)
+        conn.execute(text(f"SET LOCAL app.tenant_id = '{TENANT_A}'"))
+        row = _act(
+            "aaaaaaaa-0000-4000-8000-000000000009", tenant_id=TENANT_B
+        )
+        with pytest.raises(ProgrammingError):
+            conn.execute(text(ACTIVITY_INSERT), row)

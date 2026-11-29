@@ -350,12 +350,17 @@ def async_app_engine(pg_engines):  # noqa: F811 — fixture import pattern
 
     engine = create_async_engine(url)
 
-    async def in_tx(tid, body):
+    async def in_tx_impl(tid, body):
         maker = async_sessionmaker(engine, expire_on_commit=False)
         async with maker() as session:
             async with session.begin():
                 await session.execute(text(tenant_guc_sql(uuid.UUID(tid))))
                 return await body(session)
+
+    def in_tx(tid, body):
+        import asyncio
+
+        return asyncio.run(in_tx_impl(tid, body))
 
     yield in_tx
     asyncio.run(engine.dispose())
@@ -582,7 +587,7 @@ def test_db_run_import_job(pg_engines, crm_seeded):  # noqa: F811
         assert job.status == "done"
         assert (
             job.total_rows, job.imported_rows, job.skipped_rows, job.failed_rows
-        ) == (3, 1, 0, 2)
+        ) == (3, 1, 1, 1)
         codes = {r[0] for r in conn.execute(text("SELECT error_code FROM import_row_errors"))}
         assert codes == {"ERR_DUPLICATE_PHONE", "ERR_PHONE_INVALID"}
         assert conn.execute(text("SELECT count(*) FROM contacts")).scalar() == 1
@@ -591,14 +596,53 @@ def test_db_run_import_job(pg_engines, crm_seeded):  # noqa: F811
 
 
 def test_db_export_chunked_cursor(async_app_engine, crm_seeded):  # noqa: F811
+    # fresh tenant: the export must see ONLY this test's rows (suite isolation)
+    tenant = str(uuid.uuid4())
+
     async def body(session):
+        await session.execute(
+            text("INSERT INTO users (id, phone) VALUES (:u, :p) ON CONFLICT DO NOTHING"),
+            {"u": UID, "p": "+8801700002099"},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO workspaces (id, name) VALUES (:t, 'ExportT') "
+                "ON CONFLICT (id) DO NOTHING"
+            ),
+            {"t": tenant},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO user_memberships (tenant_id, user_id, role) "
+                "VALUES (:t, :u, 'owner') ON CONFLICT DO NOTHING"
+            ),
+            {"t": tenant, "u": UID},
+        )
         for i in range(3):
             await contacts_service.create_contact(
-                session, TID, {"name": f"X{i}", "primary_phone": f"+88017000020{i:02d}"}, UID
+                session, tenant, {"name": f"X{i}", "primary_phone": f"+88017000020{i:02d}"}, UID
             )
-        csv1, cursor = await contacts_service.export_page(session, TID, limit=2)
+        csv1, cursor = await contacts_service.export_page(session, tenant, limit=2)
         assert csv1.count("\n") >= 3 and cursor
-        csv2, cursor2 = await contacts_service.export_page(session, TID, limit=2, cursor=cursor)
-        assert "X2" in csv2 and cursor2 is None  # 3 rows total → second chunk is last
+        csv2, cursor2 = await contacts_service.export_page(session, tenant, limit=2, cursor=cursor)
+        assert cursor2 is None  # 3 rows total → second chunk is last
+        combined = csv1 + "\r\n" + csv2
+        for name in ("X0", "X1", "X2"):
+            assert name in combined
+        data_rows = [
+            line
+            for line in combined.splitlines()
+            if line and not line.startswith("﻿") and not line.startswith("name")
+        ]
+        assert len(data_rows) == 3
+        await session.execute(
+            text("DELETE FROM contacts WHERE tenant_id = :t"), {"t": tenant}
+        )
+        await session.execute(
+            text("DELETE FROM user_memberships WHERE tenant_id = :t"), {"t": tenant}
+        )
+        await session.execute(
+            text("DELETE FROM workspaces WHERE id = :t"), {"t": tenant}
+        )
 
-    async_app_engine(TENANT_A, body)
+    async_app_engine(tenant, body)

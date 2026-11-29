@@ -8,10 +8,13 @@ def test_policy_ddl_matches_locked_contract():
     assert "ENABLE ROW LEVEL SECURITY" in ddl
     assert "FORCE ROW LEVEL SECURITY" in ddl
     assert "CREATE POLICY tenant_isolation ON contacts" in ddl
-    # missing_ok=true: no app.tenant_id set -> NULL comparison -> 0 rows (P1.4 gate)
-    assert "USING (tenant_id = current_setting('app.tenant_id', true)::uuid)" in ddl
+    # text comparison: missing GUC -> NULL, SET LOCAL + COMMIT placeholder -> ''
+    # both yield "no rows" (P1.4 gate) without uuid-cast errors (R-P16)
     assert (
-        "WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid)" in ddl
+        "USING (tenant_id::text = current_setting('app.tenant_id', true))" in ddl
+    )
+    assert (
+        "WITH CHECK (tenant_id::text = current_setting('app.tenant_id', true))" in ddl
     )
 
 

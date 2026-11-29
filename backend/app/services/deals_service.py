@@ -157,9 +157,19 @@ def _pipeline_dict(p: Pipeline, stages: list[Stage]) -> dict[str, Any]:
         "tenant_id": str(p.tenant_id),
         "name": p.name,
         "position": p.position,
-        "archived_at": p.archived_at.isoformat() if p.archived_at else None,
+        "archived_at": _iso(p.archived_at),
         "stages": [_stage_dict(s) for s in stages],
     }
+
+
+def _iso(dt: Any) -> str | None:
+    """UTC-normalized ISO string — DB round-trips may carry +06:00 (R-P17)."""
+    from datetime import datetime, timezone
+
+    if dt is None:
+        return None
+    normalized: datetime = dt.astimezone(timezone.utc)
+    return normalized.isoformat()
 
 
 def _deal_dict(d: Deal) -> dict[str, Any]:
@@ -177,12 +187,12 @@ def _deal_dict(d: Deal) -> dict[str, Any]:
         "expected_close_at": (
             d.expected_close_at.isoformat() if d.expected_close_at else None
         ),
-        "closed_at": d.closed_at.isoformat() if d.closed_at else None,
+        "closed_at": _iso(d.closed_at),
         "lost_reason": d.lost_reason,
         "custom": d.custom,
         # None until the server defaults round-trip (transient instance)
-        "created_at": d.created_at.isoformat() if d.created_at else None,
-        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+        "created_at": _iso(d.created_at),
+        "updated_at": _iso(d.updated_at),
     }
 
 
@@ -193,7 +203,7 @@ def _won_payload(deal: Deal, tid: uuid.UUID) -> dict[str, Any]:
         "title": deal.title,
         "value": str(quantize_money(deal.value)),
         "owner_id": str(deal.owner_id),
-        "closed_at": deal.closed_at.isoformat() if deal.closed_at else None,
+        "closed_at": _iso(deal.closed_at),
     }
 
 
@@ -439,6 +449,9 @@ async def update_deal(
     deal_id: uuid.UUID,
     patch: DealPatch,
 ) -> dict[str, Any]:
+    # callers may pass str or UUID — normalize once (uuid.UUID rejects garbage)
+    tid = uuid.UUID(str(tid))
+    sub = uuid.UUID(str(sub))
     deal = await session.get(Deal, deal_id)
     if deal is None or deal.tenant_id != tid or deal.deleted_at is not None:
         raise ApiError("ERR_NOT_FOUND", "deal not found", 404)

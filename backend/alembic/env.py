@@ -12,6 +12,19 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+if not os.getenv("DATABASE_URL"):
+    # fall back to backend/.env (gitignored) — same file pydantic-settings reads
+    env_file = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
+    )
+    if os.path.exists(env_file):
+        with open(env_file, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, _, value = line.partition("=")
+                    os.environ.setdefault(key.strip(), value.strip())
+
 url = os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
 if not url:
     raise RuntimeError("DATABASE_URL not set for alembic")
