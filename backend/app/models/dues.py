@@ -54,7 +54,7 @@ class DuesAccount(TimestampMixin, Base):
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id"), nullable=False

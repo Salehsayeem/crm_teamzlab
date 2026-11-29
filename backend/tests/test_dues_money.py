@@ -494,3 +494,30 @@ def test_add_payment_maps_overpay_and_derives_balance(pg_engines, dues_seed):  #
 
         reset_engines()
     assert _paid_total(_admin) == D("100.00")
+
+
+def test_dues_status_written_off_storable(pg_engines, migrated_db):  # noqa: F811
+    """P2.12 defect found by the dashboard agent: status varchar(10) cannot
+    store 'written_off' (11 chars) although the CHECK admits it."""
+    admin, _app = pg_engines
+    from sqlalchemy import text
+
+    tid = str(uuid.uuid4())
+    did = str(uuid.uuid4())
+    with admin.begin() as conn:
+        conn.execute(
+            text("INSERT INTO workspaces (id, name) VALUES (:t, 'W')"), {"t": tid}
+        )
+        conn.execute(
+            text(
+                "INSERT INTO dues_accounts (id, tenant_id, title, total, status) "
+                "VALUES (:d, :t, 'D', 100.00, 'written_off')"
+            ),
+            {"d": did, "t": tid},
+        )
+        stored = conn.execute(
+            text("SELECT status FROM dues_accounts WHERE id = :d"), {"d": did}
+        ).scalar()
+        assert stored == "written_off"
+        conn.execute(text("DELETE FROM dues_accounts WHERE id = :d"), {"d": did})
+        conn.execute(text("DELETE FROM workspaces WHERE id = :t"), {"t": tid})
