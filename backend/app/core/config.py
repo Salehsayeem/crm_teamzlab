@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     otp_max_attempts: int = 5
     otp_cooldown_seconds: int = 60
     trial_days: int = 14
+    invite_ttl_hours: int = 72
     redis_url: str = "redis://localhost:6379/0"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 

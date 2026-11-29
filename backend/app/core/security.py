@@ -103,3 +103,32 @@ def decide_refresh(
     if row["expires_at"] < now:
         return "reject", row
     return "rotate", row
+
+
+def create_invite_token(
+    *,
+    tid: uuid.UUID,
+    role: str,
+    target: str,
+    expires_in: int | None = None,
+) -> str:
+    s = get_settings()
+    now = datetime.now(timezone.utc)
+    seconds = expires_in if expires_in is not None else s.invite_ttl_hours * 3600
+    payload = {
+        "purpose": "invite",
+        "tid": str(tid),
+        "role": role,
+        "target": target,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=seconds)).timestamp()),
+    }
+    return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_alg)
+
+
+def decode_invite_token(token: str) -> dict[str, Any]:
+    s = get_settings()
+    payload: dict[str, Any] = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_alg])
+    if payload.get("purpose") != "invite":
+        raise jwt.InvalidTokenError("not an invite token")
+    return payload
