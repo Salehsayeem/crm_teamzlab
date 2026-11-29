@@ -38,6 +38,8 @@ Distilled from TECHNICAL_DESIGN.md for agent execution. **Versions:** majors/min
 
 **E2E (`e2e/pnpm-lock.yaml`):** @playwright/test 1.49.1
 
+**Wave-3 dependency rulings (R-P20, controller-approved 2026-11-30):** boto3 (MinIO/S3 client, P2.13) · stripe (global card billing, P2.16) · pywebpush (PWA push, P2.17) — implementers pin exact versions in backend/requirements.txt in the same commit; mypy overrides per untyped SDK follow the celery precedent. bKash/Nagad stay on httpx (no SDK exists).
+
 ---
 
 ## 2. Repo & Folder Structure (monorepo)
