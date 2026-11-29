@@ -16,6 +16,9 @@ TENANT_TABLES: list[str] = [
     "channel_accounts",
     "messages",
     "lead_inbox",
+    "subscriptions",  # P2.16 — policy ships inside draft_0011 (R-P18: migrations
+    "invoices",  # P2.16 — never iterate this mutable registry)
+    # P2.13+ appends: audit_logs, files
     "files",
     # P2.15+ appends: audit_logs, subscriptions, invoices
 ]

@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     nagad_merchant_id: str = ""
     nagad_private_key: str = ""
     stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
     sms_provider_key: str = ""
     sentry_dsn: str = ""
 
