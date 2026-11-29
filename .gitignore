@@ -1,0 +1,27 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+# node
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+# env / secrets
+.env
+.env.*
+!.env.example
+# tooling scratch
+.superpowers/
+.worktrees/
+playwright-report/
+test-results/
+# misc
+.DS_Store
+*.log

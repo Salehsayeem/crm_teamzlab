@@ -1,0 +1,33 @@
+# .cursorrules — Bikri CRM
+
+WhatsApp-first sales CRM SaaS. FastAPI + PostgreSQL 16 (RLS multi-tenant) + Celery · Next.js 15 + Tailwind 4 + Framer Motion + TanStack Query. i18n bn/en. bKash/Nagad/Stripe billing.
+
+## Context files (read BEFORE any task, in this order)
+
+1. docs/01_PRD.md — scope; §5 Non-Goals is a hard wall
+2. docs/02_AppFlow.md — routes, guards, action contracts, required UI states
+3. docs/03_UI_Spec.md — exact design tokens (hex/typography/motion) + component states
+4. docs/04_TRD.md — locked stack versions, folder structure, security constraints
+5. docs/05_Schema.md — DB schema, RLS contract (`SET LOCAL app.tenant_id` per transaction; transaction pooling), auth flow
+6. docs/06_Plan.md — task ledger
+
+Full background: docs/BRS.md, docs/SRS.md, docs/TECHNICAL_DESIGN.md, docs/RESEARCH.md (read when the 6 docs don't explain "why"). On conflict: SRS wins over distilled docs; stop and surface it in chat — never resolve silently.
+
+## Progress protocol (non-optional)
+
+After every completed task: tick its checkbox in docs/06_Plan.md, append `→ done <note> (<commit>)`, commit. 06_Plan.md is the single source of progress truth.
+
+## Hard rules
+
+- Tenant isolation: `SET LOCAL app.tenant_id` inside every transaction (never session `SET`); tenant from JWT only, never client input; all tenant queries via the scoped repository/task base.
+- Money: NUMERIC/Decimal only; balance derived (total − Σ payments), never stored; DB trigger guards overpayment.
+- Locked versions: majors/minors in 04_TRD §1; no new dependency or major bump without updating 04_TRD + noting in 06_Plan.
+- i18n: all strings in messages/bn.json + en.json same-commit (CI parity check); money via formatMoney (BD lakh/crore grouping, Bengali numerals toggle).
+- Motion: only via components/motion primitives; transform/opacity only; respect reduced-motion.
+- API: frontend uses the generated TS client only; OpenAPI is the contract.
+- Non-goals (01_PRD §5): email sync (M3), multi-currency (M4), AI copilots, native apps, offline-first sync, uptime SLA claims — if a task implies one, stop and flag.
+- Tests: money/security/permission logic needs table-driven tests same-commit; tenant-leak tests are CI-blocking.
+- Migrations: never edit applied Alembic migrations; expand-contract.
+- Secrets: env only; nothing sensitive in logs or committed fixtures.
+- Every screen ships 4 states: loading (skeleton >300ms), empty (teaching copy), error, permission-denied — both languages.
+- No uptime SLA or unshipped-feature claims in user-facing copy.
