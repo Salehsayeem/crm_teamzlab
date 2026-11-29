@@ -30,14 +30,19 @@ def test_tenant_tables_registry_has_phase1_tables():
 
 
 def test_tenant_tables_cover_all_tenant_tables():
-    """R-P16 fix-forward: every Base table with tenant_id must be covered."""
+    """R-P16 fix-forward: every Base table with tenant_id must be covered.
+
+    Coverage = TENANT_TABLES (policies replayed by registry migrations) or
+    DRAFT_POLICY_TABLES (policies shipped inside the table's own draft
+    migration, R-G6 — the controller folds them into TENANT_TABLES at
+    re-chain)."""
     from app.db.base import Base
-    from app.db.rls import TENANT_TABLES
+    from app.db.rls import DRAFT_POLICY_TABLES, TENANT_TABLES
 
     with_tenant = {
         name
         for name, table in Base.metadata.tables.items()
         if "tenant_id" in table.columns
     }
-    missing = with_tenant - set(TENANT_TABLES)
+    missing = with_tenant - set(TENANT_TABLES) - DRAFT_POLICY_TABLES
     assert not missing, f"tenant tables missing from TENANT_TABLES: {missing}"
