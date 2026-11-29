@@ -30,6 +30,16 @@ Distilled from TECHNICAL_DESIGN.md for agent execution. **Versions:** majors/min
 | Lint/types | ruff · mypy 1.x · eslint 9.x | | fail CI |
 | Charts | Recharts 2.x | | funnel + dashboard only |
 
+### 1.1 Exact pins (locked at Phase 0 — P0.5; bump = edit this doc first)
+
+**Backend (`backend/requirements.txt`):** fastapi 0.115.6 · uvicorn[standard] 0.34.0 · pydantic 2.10.4 · pydantic-settings 2.7.1 · sqlalchemy 2.0.36 · alembic 1.14.0 · psycopg[binary] 3.2.3 · celery 5.4.0 · redis 5.2.1 · pytest 8.3.4 · httpx 0.28.1 · ruff 0.8.6 · mypy 1.14.1
+
+**Frontend (`frontend/package.json` + `pnpm-lock.yaml`):** next 15.1.3 · react/react-dom 19.0.0 · tailwindcss + @tailwindcss/postcss 4.0.9 (4.0.0 scanner incompatible with Node 24 — ledger ruling R-P01) · typescript 5.7.3 · eslint 9.17.0 + eslint-config-next 15.1.3 · vitest 3.0.5 · @tanstack/react-query 5.62.16 · framer-motion 11.15.0 · zustand 5.0.2 · react-hook-form 7.54.2 · zod 3.24.1 · next-intl 3.26.3 · recharts 2.15.0 · pnpm 9.15.0 (packageManager, via corepack)
+
+**E2E (`e2e/pnpm-lock.yaml`):** @playwright/test 1.49.1
+
+---
+
 ## 2. Repo & Folder Structure (monorepo)
 
 ```
