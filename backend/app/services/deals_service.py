@@ -19,6 +19,7 @@ from app.db.base import utcnow
 from app.db.repository import TenantRepository
 from app.models.contacts import Contact
 from app.models.pipelines import Deal, Pipeline, Stage
+from app.services.limits_service import enforce_limit
 
 MIN_STAGES = 3
 MAX_STAGES = 15
@@ -241,6 +242,7 @@ async def create_pipeline(
     name: str,
     stages: list[dict[str, Any]],
 ) -> dict[str, Any]:
+    await enforce_limit(session, tid, "pipelines")  # FR-902, BRS §6 (covers sample pipeline)
     validate_stage_count(len(stages))
     p = Pipeline(tenant_id=tid, name=name, position=0)
     session.add(p)
