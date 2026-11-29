@@ -7,14 +7,13 @@ Proves, against real pg16 with the bikri_app (NOBYPASSRLS) role:
 (d) the tenant_session dependency scopes API access: cross-tenant id -> 404.
 """
 
-import importlib
 import os
 import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import ProgrammingError
 
 from tests.db_fixture import migrated_db, pg_engines  # noqa: F401
 
@@ -76,7 +75,7 @@ def test_insert_other_tenant_violates_policy(pg_engines, seeded):  # noqa: F811
     with app_engine.connect() as conn:
         with conn.begin():
             conn.execute(text(f"SET LOCAL app.tenant_id = '{TENANT_A}'"))
-            with pytest.raises(IntegrityError):
+            with pytest.raises(ProgrammingError):
                 conn.execute(
                     text(
                         "INSERT INTO user_memberships (tenant_id, user_id, role) "
@@ -88,18 +87,20 @@ def test_insert_other_tenant_violates_policy(pg_engines, seeded):  # noqa: F811
 
 @pytest.fixture()
 def api_client(migrated_db, pg_engines):  # noqa: F811
-    _admin, app_engine = pg_engines
-    os.environ["APP_DATABASE_URL"] = str(app_engine.url)
-    import app.core.tenant as tenant_mod
-    import app.db.session as session_mod
+    # str(engine.url) masks the password — pass the env through untouched
+    os.environ["APP_DATABASE_URL"] = os.environ["TEST_APP_DATABASE_URL"]
+    from app.core.config import get_settings
+    from app.db.session import reset_engines
 
-    importlib.reload(session_mod)
-    importlib.reload(tenant_mod)
+    # lazy engines honor env at first use; drop cached engines + settings
+    get_settings.cache_clear()
+    reset_engines()
 
     from fastapi import Depends, FastAPI, HTTPException
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    import app.core.tenant as tenant_mod
     from app.core.tenant import TenantClaims
     from app.db.repository import TenantRepository
     from app.models import UserMembership
@@ -130,8 +131,10 @@ def api_client(migrated_db, pg_engines):  # noqa: F811
         yield client
 
     os.environ.pop("APP_DATABASE_URL", None)
-    importlib.reload(session_mod)
-    importlib.reload(tenant_mod)
+    get_settings.cache_clear()
+    from app.db.session import reset_engines
+
+    reset_engines()
 
 
 def test_api_returns_own_tenant_row(api_client, pg_engines, seeded):  # noqa: F811

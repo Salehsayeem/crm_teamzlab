@@ -8,8 +8,11 @@ def test_policy_ddl_matches_locked_contract():
     assert "ENABLE ROW LEVEL SECURITY" in ddl
     assert "FORCE ROW LEVEL SECURITY" in ddl
     assert "CREATE POLICY tenant_isolation ON contacts" in ddl
-    assert "USING (tenant_id = current_setting('app.tenant_id')::uuid)" in ddl
-    assert "WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid)" in ddl
+    # missing_ok=true: no app.tenant_id set -> NULL comparison -> 0 rows (P1.4 gate)
+    assert "USING (tenant_id = current_setting('app.tenant_id', true)::uuid)" in ddl
+    assert (
+        "WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid)" in ddl
+    )
 
 
 def test_ddl_is_semicolon_separated_statements():

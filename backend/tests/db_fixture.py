@@ -6,9 +6,25 @@ CI provides:
 """
 
 import os
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
+
+
+def _load_local_env() -> None:
+    """backend/.env (gitignored) can carry local DB URLs without shell exports."""
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_local_env()
 
 
 def _pg_urls() -> tuple[str, str] | None:
@@ -35,7 +51,9 @@ def pg_engines() -> tuple[object, object]:
 @pytest.fixture(scope="session")
 def migrated_db(pg_engines: tuple[object, object]) -> object:
     admin, _app = pg_engines
-    os.environ["DATABASE_URL"] = str(admin.url)
+    # str(engine.url) masks the password as *** — pass the raw URL (found the
+    # hard way: masked string caused every DB-bound test to fail auth)
+    os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
     from alembic import command
     from alembic.config import Config
 

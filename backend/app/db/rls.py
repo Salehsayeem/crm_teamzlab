@@ -14,6 +14,6 @@ def add_tenant_policy(table: str) -> str:
         f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY; "
         f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY; "
         f"CREATE POLICY tenant_isolation ON {table} "
-        f"USING (tenant_id = current_setting('app.tenant_id')::uuid) "
-        f"WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid)"
+        f"USING (tenant_id = current_setting('app.tenant_id', true)::uuid) "
+        f"WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid)"
     )
