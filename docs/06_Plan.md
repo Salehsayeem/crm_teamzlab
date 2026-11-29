@@ -27,7 +27,7 @@
 
 ## Phase 1 — DB & Auth (everything else depends on this)
 
-- [ ] **P1.1** Alembic base + models for tenancy tables: `workspaces`, `users`, `user_memberships`, `otp_codes`, `refresh_tokens` (05_Schema §2 Phase 1).
+- [x] **P1.1** Alembic base + models for tenancy tables: `workspaces`, `users`, `user_memberships`, `otp_codes`, `refresh_tokens` (05_Schema §2 Phase 1). → done <commit e042054; 8 model-spec tests RED to GREEN, full suite 15/15; 0001 migration live proof = CI alembic step (R-P06)>
 - [ ] **P1.2** RLS harness: `add_tenant_policy()` migration helper, applied to all Phase-1 tenant tables; separate `app` runtime role (no bypassrls) vs migration role; **transaction pooling config pinned** in deploy + local compose (04_TRD §4.3).
 - [ ] **P1.3** Tenant context: `tenant_session()` dependency that opens a transaction and runs `SET LOCAL app.tenant_id` from JWT `tid`; tenant-scoped repository base class; Celery task base doing the same per job.
 - [ ] **P1.4** Tenant-leak tests: per Phase-1 resource — no-`app.tenant_id` → 0 rows; tenant-A token reading tenant-B id → 404/403 (05_Schema §3). **CI-blocking.**
