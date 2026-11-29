@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
@@ -43,4 +44,12 @@ def install_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return JSONResponse(
             status_code=422, content=err("ERR_VALIDATION", "invalid request")
+        )
+
+    @app.exception_handler(DBAPIError)
+    async def dbapi_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
+        # FK violations / data truncation surface as 409s in the envelope,
+        # never as raw 500s (review Important 8)
+        return JSONResponse(
+            status_code=409, content=err("ERR_CONFLICT", "conflicting request")
         )

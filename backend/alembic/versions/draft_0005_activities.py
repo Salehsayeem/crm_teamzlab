@@ -1,11 +1,11 @@
-"""activities table + RLS policy — DRAFT: CONTROLLER-RECHAIN after contacts+deals
+"""activities table + RLS policy - DRAFT: after contacts+deals
 
 Revision ID: 0005
 Revises: 0002
 Create Date: 2026-11-29
 
 The activities FKs reference contacts/deals, created by sibling agents in
-0003/0004 — the controller re-chains this revision after them.
+0003/0004 - the controller re-chains this revision after them.
 """
 from collections.abc import Sequence
 
@@ -95,7 +95,7 @@ def upgrade() -> None:
             name=op.f("ck_activities_activities_link_check"),
         ),
     )
-    # Today index (FR-402) — partial, matches the single-query access path
+    # Today index (FR-402) - partial, matches the single-query access path
     op.create_index(
         "ix_activities_today",
         "activities",

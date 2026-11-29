@@ -224,7 +224,7 @@ def test_draft_migration_spec():
         Path(__file__).parents[1] / "alembic" / "versions" / "draft_0006_dues_payments.py"
     ).read_text(encoding="utf-8")
     assert 'down_revision: str | None = "0005"' in src
-    assert "CONTROLLER-RECHAIN after contacts+deals" in src
+    assert "chained in wave-1 integration" in src
     # the locked trigger, exactly per 05_Schema §2
     assert "CREATE TRIGGER payments_no_overpay" in src
     assert "BEFORE INSERT ON payments" in src

@@ -1,9 +1,9 @@
-"""pipelines, stages, deals + RLS policies + stage-pipeline trigger — DRAFT
+"""pipelines, stages, deals + RLS policies + stage-pipeline trigger - DRAFT
 
-CONTROLLER-RECHAIN: down_revision points at 0002 for this slice's CI; the
+down_revision points at 0002 for this slice's CI; the
 controller re-chains this draft after the parallel Phase-2 drafts land and
 wires Deal/Stage/Pipeline into app.models.__init__ + routers into app.main.
-deals.contact_id FK → contacts lands on that re-chain (contacts table does not
+deals.contact_id FK - contacts lands on that re-chain (contacts table does not
 exist while this draft runs).
 
 Revision ID: 0004
@@ -26,7 +26,7 @@ depends_on: str | None | Sequence[str] = None
 
 TZ = sa.DateTime(timezone=True)
 
-# locked: stage must belong to the deal's pipeline (05_Schema §2 deals) — the
+# locked: stage must belong to the deal's pipeline (05_Schema -2 deals) - the
 # service validates too; the DB is the backstop
 TRIGGER_DDL = """
 CREATE FUNCTION deals_stage_in_pipeline() RETURNS trigger AS $$

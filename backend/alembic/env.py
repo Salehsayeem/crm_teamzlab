@@ -23,7 +23,7 @@ if not os.getenv("DATABASE_URL"):
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, _, value = line.partition("=")
-                    os.environ.setdefault(key.strip(), value.strip())
+                    os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 url = os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
 if not url:

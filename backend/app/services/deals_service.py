@@ -17,6 +17,7 @@ from app.core import permissions
 from app.core.responses import ApiError
 from app.db.base import utcnow
 from app.db.repository import TenantRepository
+from app.models.contacts import Contact
 from app.models.pipelines import Deal, Pipeline, Stage
 
 MIN_STAGES = 3
@@ -372,6 +373,8 @@ async def create_deal(
     stage = await session.get(Stage, body.stage_id)
     if stage is None or stage.tenant_id != tid or stage.pipeline_id != p.id:
         raise ApiError("ERR_STAGE_MISMATCH", "stage must belong to the deal pipeline", 400)
+    if body.contact_id is not None and not await _valid_contact(session, tid, body.contact_id):
+        raise ApiError("ERR_NOT_FOUND", "contact not found", 404)
     owner = actor_id if role == "member" else (body.owner_id or actor_id)
     deal = Deal(
         tenant_id=tid,
@@ -438,7 +441,16 @@ async def list_deals(
     if max_value is not None:
         stmt = stmt.where(Deal.value <= max_value)
     stmt = stmt.order_by(Deal.created_at.desc())
+    # bounded page — full keyset cursor lands with the board UI (P3.9)
+    stmt = stmt.limit(200)
     return [_deal_dict(d) for d in (await session.execute(stmt)).scalars()]
+
+
+async def _valid_contact(session: AsyncSession, tid: uuid.UUID, contact_id: uuid.UUID) -> bool:
+    row = await session.execute(
+        select(Contact.id).where(Contact.id == contact_id, Contact.tenant_id == tid)
+    )
+    return row.scalar() is not None
 
 
 async def update_deal(
@@ -488,6 +500,8 @@ async def update_deal(
             raise ApiError("ERR_FORBIDDEN", "members cannot reassign deals", 403)
         deal.owner_id = patch.owner_id
     if patch.contact_id is not None:
+        if not await _valid_contact(session, tid, patch.contact_id):
+            raise ApiError("ERR_NOT_FOUND", "contact not found", 404)
         deal.contact_id = patch.contact_id
     if patch.source is not None:
         deal.source = patch.source

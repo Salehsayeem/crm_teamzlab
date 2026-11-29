@@ -8,7 +8,6 @@ Create Date: 2026-11-29
 from collections.abc import Sequence
 
 from alembic import op
-from app.db.rls import TENANT_TABLES, add_tenant_policy
 
 revision: str = "0002"
 down_revision: str | None = "0001"
@@ -16,6 +15,23 @@ branch_labels: str | None = None
 depends_on: str | None | Sequence[str] = None
 
 ROLE = "bikri_app"
+# era-correct inline list (R-P18): at this revision only user_memberships
+# existed — Phase-2 policies land in their own later migrations. Do NOT
+# iterate the mutable TENANT_TABLES registry from inside a migration.
+TENANT_TABLES: list[str] = ["user_memberships"]
+
+
+def _add_tenant_policy(table: str) -> str:
+    # the DDL exactly as this revision originally ran it; superseded by
+    # 0003/0007/0008 (text-comparison policies) — final chain state is
+    # identical for fresh databases.
+    return (
+        f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY; "
+        f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY; "
+        f"CREATE POLICY tenant_isolation ON {table} "
+        f"USING (tenant_id = current_setting('app.tenant_id')::uuid) "
+        f"WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid)"
+    )
 
 
 def upgrade() -> None:
@@ -35,7 +51,7 @@ def upgrade() -> None:
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {ROLE}"
     )
     for table in TENANT_TABLES:
-        op.execute(add_tenant_policy(table))
+        op.execute(_add_tenant_policy(table))
 
 
 def downgrade() -> None:

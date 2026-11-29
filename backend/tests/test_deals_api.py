@@ -291,8 +291,6 @@ async def _scoped_session(url: str, tid: str) -> AsyncIterator[Any]:
     try:
         txn = await conn.begin()
         await conn.execute(text(tenant_guc_sql(tid)))
-        _dbg = await conn.execute(text("SELECT count(*) FROM deals"))
-        print("DIAG deals visible to bikri_app in flow:", _dbg.scalar())
         session = AsyncSession(conn, join_transaction_mode="create_savepoint")
         try:
             yield session
@@ -429,3 +427,29 @@ def test_tenant_leak_own_deal_is_200(api_client):  # noqa: F811
     resp = api_client.get(f"/api/v1/deals/{DEAL_A}")
     assert resp.status_code == 200
     assert resp.json()["data"]["id"] == DEAL_A
+
+
+def test_create_deal_rejects_unknown_contact(seeded_ids, pg_engines):  # noqa: F811
+    """Review Critical 1 fix: contact_id is validated for tenancy + existence."""
+    from app.core.responses import ApiError
+    from app.services import deals_service
+    from app.services.deals_service import DealCreateIn
+
+    async def flow() -> None:
+        async with _scoped_session(_app_url(pg_engines), TENANT_A) as session:
+            body = DealCreateIn(
+                title="X",
+                value=Decimal("100.00"),
+                pipeline_id=uuid.UUID(PIPELINE_A),
+                stage_id=uuid.UUID(STAGE1),
+                contact_id=uuid.uuid4(),  # unknown contact
+            )
+            with pytest.raises(ApiError) as excinfo:
+                await deals_service.create_deal(
+                    session, uuid.UUID(TENANT_A), uuid.UUID(USER), "owner", body
+                )
+            assert excinfo.value.code == "ERR_NOT_FOUND"
+
+    import asyncio
+
+    asyncio.run(flow())

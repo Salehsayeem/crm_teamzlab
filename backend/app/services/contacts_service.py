@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.responses import ApiError
 from app.db.base import utcnow
 from app.db.repository import TenantRepository
+from app.db.session import schedule_dispatch
 from app.models.contacts import Company, Contact, CustomField, ImportJob, ImportRowError
 from app.models.workspace import UserMembership
 from app.tasks.base import run_in_tenant
@@ -337,6 +338,8 @@ def classify_rows(
         data["name"] = str(vals.get("name", "")).strip()
         if not data["name"]:
             errors.append(err("ERR_NAME_REQUIRED", "name", vals.get("name")))
+        elif len(data["name"]) > 200:
+            errors.append(err("ERR_NAME_TOO_LONG", "name", vals.get("name")))
         for tgt_phone in ("primary_phone", "secondary_phone"):
             raw = str(vals.get(tgt_phone, "")).strip()
             if raw:
@@ -564,6 +567,12 @@ def _next_cursor(rows: list[Any], limit: int) -> str | None:
     return encode_cursor(rows[-1].created_at, rows[-1].id) if len(rows) == limit else None
 
 
+def clamp_limit(limit: int | None, max_limit: int) -> int:
+    """Single clamp so order/limit and cursor use the SAME effective limit
+    (review Important 5: mismatched limits silently truncated pages)."""
+    return max(1, min(int(limit or max_limit), max_limit))
+
+
 # ---------------------------------------------------------------------------
 # Contacts CRUD + list (P2.1, FR-201)
 # ---------------------------------------------------------------------------
@@ -679,11 +688,11 @@ async def list_contacts(
         stmt = stmt.where(Contact.owner_id == uuid.UUID(str(owner_id)))
     if tag:
         stmt = stmt.where(Contact.tags.contains([tag]))
-    stmt = _keyset_order(stmt, Contact, limit, cursor, 100)
+    stmt = _keyset_order(stmt, Contact, clamp_limit(limit, 100), cursor, 100)
     rows = (await session.execute(stmt)).scalars().all()
     return {
         "items": [_contact_dict(c) for c in rows],
-        "next_cursor": _next_cursor(list(rows), int(limit or 25)),
+        "next_cursor": _next_cursor(list(rows), clamp_limit(limit, 25)),
     }
 
 
@@ -808,11 +817,11 @@ async def list_companies(
     stmt = repo.tenant_filter(Company, select(Company).where(Company.deleted_at.is_(None)))
     if query:
         stmt = stmt.where(Company.name.ilike(f"%{query}%"))
-    stmt = _keyset_order(stmt, Company, limit, cursor, 100)
+    stmt = _keyset_order(stmt, Company, clamp_limit(limit, 100), cursor, 100)
     rows = (await session.execute(stmt)).scalars().all()
     return {
         "items": [_company_dict(co) for co in rows],
-        "next_cursor": _next_cursor(list(rows), int(limit or 25)),
+        "next_cursor": _next_cursor(list(rows), clamp_limit(limit, 25)),
     }
 
 
@@ -905,13 +914,20 @@ async def delete_custom_field(
 
 
 def dispatch_import(
+    session: AsyncSession,
     job_id: uuid.UUID,
     tenant_id: uuid.UUID,
     rows: list[dict[str, str]],
     mapping: dict[str, str],
 ) -> None:
-    # rows ride the broker until the files/MinIO flow lands (P2.13, ruling R-A1)
-    run_import_task.apply_async(args=[str(job_id), str(tenant_id), rows, mapping])
+    # rows ride the broker until the files/MinIO flow lands (P2.13, ruling R-A1);
+    # queued to fire AFTER commit — before-commit dispatch loses jobs to
+    # faster workers (review Important 3)
+    schedule_dispatch(
+        session,
+        run_import_task,
+        {"args": [str(job_id), str(tenant_id), rows, mapping]},
+    )
 
 
 async def create_import(
@@ -947,7 +963,7 @@ async def create_import(
     session.add(job)
     await session.flush()
     if resolved is not None:
-        dispatch_import(job.id, tenant_id, rows, resolved)
+        dispatch_import(session, job.id, tenant_id, rows, resolved)
     return {
         "job_id": str(job.id),
         "status": job.status,
@@ -979,7 +995,7 @@ async def apply_import_mapping(
     job.mapping = {"columns": columns, "map": resolved}  # drop the row payloads
     job.status = "pending"
     await session.flush()
-    dispatch_import(job.id, tenant_id, rows, resolved)
+    dispatch_import(session, job.id, tenant_id, rows, resolved)
     return _job_dict(job)
 
 
@@ -1153,7 +1169,9 @@ async def export_page(
     # service landing in P2.15 — intentionally no audit call here yet.
     repo = TenantRepository(session, tenant_id)
     stmt = repo.tenant_filter(Contact, select(Contact).where(Contact.deleted_at.is_(None)))
-    stmt = _keyset_order(stmt, Contact, limit, cursor, MAX_EXPORT_ROWS)
+    stmt = _keyset_order(
+        stmt, Contact, clamp_limit(limit, MAX_EXPORT_ROWS), cursor, MAX_EXPORT_ROWS
+    )
     rows = (await session.execute(stmt)).scalars().all()
     names: dict[uuid.UUID, str] = {}
     company_ids = {c.company_id for c in rows if c.company_id}
@@ -1174,4 +1192,4 @@ async def export_page(
         }
         for c in rows
     ]
-    return export_csv(contacts), _next_cursor(list(rows), int(limit or MAX_EXPORT_ROWS))
+    return export_csv(contacts), _next_cursor(list(rows), clamp_limit(limit, MAX_EXPORT_ROWS))

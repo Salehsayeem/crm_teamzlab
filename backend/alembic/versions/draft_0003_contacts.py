@@ -1,5 +1,5 @@
-"""CONTROLLER-RECHAIN: contacts domain — companies, contacts, custom_fields,
-import_jobs, import_row_errors (05_Schema §2 Phase 2 — CRM Core) + RLS policies
+"""contacts domain - companies, contacts, custom_fields,
+import_jobs, import_row_errors (05_Schema -2 Phase 2 - CRM Core) + RLS policies
 
 Revision ID: draft_0003
 Revises: 0002

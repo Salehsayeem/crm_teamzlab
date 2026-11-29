@@ -646,3 +646,39 @@ def test_db_export_chunked_cursor(async_app_engine, crm_seeded):  # noqa: F811
         )
 
     async_app_engine(tenant, body)
+
+
+def test_contact_in_caps_name_length():
+    import pytest as _pytest
+
+    from app.api.v1.contacts import ContactIn
+
+    with _pytest.raises(ValueError):
+        ContactIn(name="X" * 250, primary_phone="+8801700000999")
+
+
+def test_dispatch_after_commit():
+    import asyncio
+
+    sent: list = []
+
+    class FakeTask:
+        def apply_async(self, kwargs):
+            sent.append(kwargs)
+
+    from app.core.config import get_settings
+    from app.db.session import SessionLocal, reset_engines, schedule_dispatch
+
+    get_settings.cache_clear()
+    reset_engines()
+
+    async def scenario():
+        sent.clear()
+        async with SessionLocal() as session:
+            async with session.begin():
+                schedule_dispatch(session, FakeTask(), {"job_id": "j1"})
+                assert sent == []  # NOT dispatched before commit
+        assert sent == [{"job_id": "j1"}]  # fired at commit
+
+    asyncio.run(scenario())
+    reset_engines()

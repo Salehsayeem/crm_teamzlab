@@ -492,3 +492,13 @@ def test_create_deal_stage_mismatch_rejected():
     with pytest.raises(ApiError) as exc:
         _run(deals_service.create_deal(sess, TID, SUB, "owner", body))
     assert exc.value.code == "ERR_STAGE_MISMATCH"
+
+
+def test_deal_contact_fk_targets_contacts():
+    """R-critical-1: deals.contact_id must FK contacts (05_Schema §2)."""
+    from app.models import Deal
+
+    targets = {
+        fk.column.table.name for fk in Deal.__table__.c.contact_id.foreign_keys
+    }
+    assert targets == {"contacts"}

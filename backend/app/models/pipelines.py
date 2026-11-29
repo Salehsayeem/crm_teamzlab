@@ -105,7 +105,9 @@ class Deal(TimestampMixin, Base):
     )
     # contact FK lands when the contacts table exists (P2.1 draft runs later;
     # controller re-chains) — plain column until then
-    contact_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("contacts.id"), nullable=True
+    )
     source: Mapped[str | None] = mapped_column(String(40), nullable=True)
     expected_close_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(

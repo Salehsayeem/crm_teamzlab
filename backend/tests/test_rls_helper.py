@@ -27,3 +27,17 @@ def test_ddl_is_semicolon_separated_statements():
 
 def test_tenant_tables_registry_has_phase1_tables():
     assert "user_memberships" in TENANT_TABLES
+
+
+def test_tenant_tables_cover_all_tenant_tables():
+    """R-P16 fix-forward: every Base table with tenant_id must be covered."""
+    from app.db.base import Base
+    from app.db.rls import TENANT_TABLES
+
+    with_tenant = {
+        name
+        for name, table in Base.metadata.tables.items()
+        if "tenant_id" in table.columns
+    }
+    missing = with_tenant - set(TENANT_TABLES)
+    assert not missing, f"tenant tables missing from TENANT_TABLES: {missing}"

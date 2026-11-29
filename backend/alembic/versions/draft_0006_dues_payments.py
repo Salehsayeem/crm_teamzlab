@@ -1,6 +1,6 @@
 """draft dues + payments (P2.12): dues_accounts, payments, payments_no_overpay trigger
 
-DRAFT — CONTROLLER-RECHAIN after contacts+deals: down_revision is pinned to
+chained in wave-1 integration after contacts+deals: down_revision is pinned to
 "0002" only so this draft upgrades standalone on its branch. The controller
 must rechain it after the contacts and deals migrations. Cross-domain FKs
 (contacts.id, deals.id, files.id) are added conditionally (to_regclass) so the
@@ -95,8 +95,8 @@ def upgrade() -> None:
     )
 
     # Cross-domain FKs (contacts/deals land in sibling migrations, files in
-    # P2.13) — added only when those tables exist so the draft upgrades
-    # standalone; after CONTROLLER-RECHAIN they are present and created here.
+    # P2.13) - added only when those tables exist so the draft upgrades
+    # standalone; after they are present and created here.
     op.execute(
         "DO $$ BEGIN"
         " IF to_regclass('contacts') IS NOT NULL THEN"
@@ -114,7 +114,7 @@ def upgrade() -> None:
     op.execute(add_tenant_policy("dues_accounts"))
     op.execute(add_tenant_policy("payments"))
 
-    # Overpayment guard — LOCKED race-safe rule (05_Schema §2, FR-602): lock the
+    # Overpayment guard - LOCKED race-safe rule (05_Schema -2, FR-602): lock the
     # dues row first, then sum; two concurrent payers serialize on the row lock
     # and the second one sees the first's committed amount and raises.
     op.execute(

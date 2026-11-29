@@ -9,7 +9,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import allowed
@@ -29,7 +29,7 @@ def _gate(claims: TenantClaims, action: str) -> None:
 
 
 class ContactIn(BaseModel):
-    name: str
+    name: str = Field(max_length=200)
     primary_phone: str | None = None
     secondary_phone: str | None = None
     email: str | None = None
@@ -60,7 +60,7 @@ class BulkIn(BaseModel):
 
 
 class CompanyIn(BaseModel):
-    name: str
+    name: str = Field(max_length=200)
     domain: str | None = None
     address: str | None = None
     custom: dict[str, Any] = {}
@@ -75,8 +75,8 @@ class CompanyPatch(BaseModel):
 
 class CustomFieldIn(BaseModel):
     entity: str
-    key: str
-    label: str
+    key: str = Field(max_length=40)
+    label: str = Field(max_length=40)
     type: str
     options: list[Any] | None = None
     required: bool = False

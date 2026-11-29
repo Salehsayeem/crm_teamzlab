@@ -2,9 +2,18 @@
 
 TENANT_TABLES: list[str] = [
     "user_memberships",
-    # Phase 2 appends: contacts, companies, custom_fields, pipelines, stages,
-    # deals, activities, files, import_jobs, import_row_errors, messages,
-    # channel_accounts, dues_accounts, payments, audit_logs, subscriptions, invoices
+    "contacts",
+    "companies",
+    "custom_fields",
+    "import_jobs",
+    "import_row_errors",
+    "pipelines",
+    "stages",
+    "deals",
+    "activities",
+    "dues_accounts",
+    "payments",
+    # P2.13+ appends: audit_logs, subscriptions, invoices, files, messages, channel_accounts
 ]
 
 

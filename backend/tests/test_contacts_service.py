@@ -607,3 +607,11 @@ def test_service_uses_tenant_repository():
     assert "tenant_filter" in src
     # tenant must never come from caller-supplied payloads
     assert "payload[\"tenant_id\"]" not in src and "payload.get(\"tenant_id\")" not in src
+
+
+def test_clamp_limit():
+    from app.services.contacts_service import clamp_limit
+
+    assert clamp_limit(None, 100) == 100
+    assert clamp_limit(500, 100) == 100
+    assert clamp_limit(3, 100) == 3
