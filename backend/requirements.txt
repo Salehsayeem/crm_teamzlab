@@ -8,6 +8,8 @@ alembic==1.14.0
 psycopg[binary]==3.2.3
 celery==5.4.0
 redis==5.2.1
+# object storage (P2.13 files) — wave-3 ruling R-P20 (TRD §1.1)
+boto3==1.35.36
 # auth (P1.5) — required by 04_TRD §4.1 (argon2id + JWT), pins added to TRD §1.1
 pyjwt==2.10.1
 argon2-cffi==23.1.0

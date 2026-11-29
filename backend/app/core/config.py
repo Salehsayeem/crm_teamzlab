@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 
+    # private object storage (P2.13) — MinIO/S3; empty access key ⇒ in-memory
+    files_endpoint: str = "http://localhost:9000"
+    files_access_key: str = ""
+    files_secret_key: str = ""
+    files_bucket: str = "bikri-files"
+
     # provider keys — placeholders until integrations land (P2.x); env-only (hard rule 10)
     whatsapp_graph_version: str = "v21.0"
     whatsapp_access_token: str = ""
