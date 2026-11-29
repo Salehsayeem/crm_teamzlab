@@ -1,0 +1,111 @@
+# Local dev stack — one command up via `make dev` (CLAUDE.md commands).
+# Standard ports are the owner's; agent verification boots use an alternate port (playbook §6).
+services:
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bikri
+      POSTGRES_PASSWORD: bikri
+      POSTGRES_DB: bikri
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bikri -d bikri"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: bikri
+      MINIO_ROOT_PASSWORD: bikri-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      ENV: local
+      DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
+      REDIS_URL: redis://redis:6379/0
+      CORS_ALLOW_ORIGINS: '["http://localhost:3000"]'
+    ports:
+      - "8000:8000"
+    depends_on:
+      pg:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
+    environment:
+      ENV: local
+      DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      pg:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info
+    environment:
+      ENV: local
+      DATABASE_URL: postgresql+psycopg://bikri:bikri@pg:5432/bikri
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "corepack enable && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install && pnpm dev --hostname 0.0.0.0"
+    environment:
+      HOST: 0.0.0.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - ../frontend:/app
+      - frontendnode:/app/node_modules
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
+  frontendnode:

@@ -19,3 +19,8 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+# celery 5.4 ships no py.typed marker (TRD §1 stack) — untyped import accepted
+ignore_missing_imports = true
