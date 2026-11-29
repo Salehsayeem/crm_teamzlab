@@ -366,7 +366,7 @@ def test_today_roundtrip_order_and_sections(activities_db, pg_engines):  # noqa:
     _admin, app_engine = pg_engines
 
     async def scenario() -> list[dict]:
-        engine = create_async_engine(str(app_engine.url))
+        engine = create_async_engine(app_engine.url.render_as_string(hide_password=False))
         try:
             async with AsyncSession(engine) as session:
                 async with session.begin():
@@ -398,7 +398,7 @@ def test_today_single_statement_against_pg(activities_db, pg_engines):  # noqa: 
         seen.append(statement)
 
     async def scenario() -> int:
-        engine = create_async_engine(str(app_engine.url))
+        engine = create_async_engine(app_engine.url.render_as_string(hide_password=False))
         event.listen(engine.sync_engine, "before_cursor_execute", _count)
         try:
             async with AsyncSession(engine) as session:
@@ -429,7 +429,7 @@ def test_activity_lifecycle_roundtrip(activities_db, pg_engines):  # noqa: F811
     _admin, app_engine = pg_engines
 
     async def scenario() -> None:
-        engine = create_async_engine(str(app_engine.url))
+        engine = create_async_engine(app_engine.url.render_as_string(hide_password=False))
         try:
             async with AsyncSession(engine) as session:
                 async with session.begin():

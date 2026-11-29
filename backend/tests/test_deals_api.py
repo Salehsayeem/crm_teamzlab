@@ -389,7 +389,7 @@ def test_partial_index_exists_in_db(migrated_db, pg_engines):  # noqa: F811
 @pytest.fixture()
 def api_client(migrated_db, pg_engines, seeded_ids):  # noqa: F811
     _admin, app_engine = pg_engines
-    os.environ["APP_DATABASE_URL"] = str(app_engine.url)
+    os.environ["APP_DATABASE_URL"] = os.environ["TEST_APP_DATABASE_URL"]
     import app.api.v1.pipelines as api_mod
     import app.core.tenant as tenant_mod
     import app.db.session as session_mod

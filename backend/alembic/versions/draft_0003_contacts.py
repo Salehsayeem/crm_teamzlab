@@ -15,7 +15,7 @@ from alembic import op
 from app.db.rls import add_tenant_policy
 
 revision: str = "draft_0003"
-down_revision: str | None = "0002"
+down_revision: str | None = "0003"
 branch_labels: str | None = None
 depends_on: str | None | Sequence[str] = None
 

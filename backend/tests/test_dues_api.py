@@ -220,8 +220,9 @@ def test_statement_not_found_envelope(monkeypatch):
     assert resp.json()["error"]["code"] == "ERR_NOT_FOUND"
 
 
-def test_router_not_wired_into_main():
+def test_router_wired_into_main():
+    # controller integration (P2.12 merge): the dues router IS included
     import app.main as main_mod
 
     routes = {r.path for r in main_mod.app.routes}
-    assert not any("/dues" in p for p in routes), routes
+    assert any("/dues" in p for p in routes), routes

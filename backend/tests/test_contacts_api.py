@@ -345,7 +345,7 @@ def async_app_engine(pg_engines):  # noqa: F811 — fixture import pattern
     """Returns in_tx(tid, body): runs body(session) in one transaction with
     app.tenant_id SET LOCAL — the same contract as tenant_session."""
     _admin, app_engine = pg_engines
-    url = str(app_engine.url).replace("postgresql://", "postgresql+psycopg://")
+    url = app_engine.url.render_as_string(hide_password=False)
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     engine = create_async_engine(url)
@@ -502,7 +502,7 @@ def test_db_custom_field_required_blocks_contact(async_app_engine, crm_seeded): 
 
 def test_db_bulk_actions_via_api(pg_engines, crm_seeded, async_app_engine):  # noqa: F811
     _admin, app_engine = pg_engines
-    url = str(app_engine.url).replace("postgresql://", "postgresql+psycopg://")
+    url = app_engine.url.render_as_string(hide_password=False)
 
     async def seed(session):
         return await contacts_service.create_contact(session, TID, {"name": "BulkMe"}, UID)

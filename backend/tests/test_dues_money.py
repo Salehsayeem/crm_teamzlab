@@ -223,7 +223,7 @@ def test_draft_migration_spec():
     src = (
         Path(__file__).parents[1] / "alembic" / "versions" / "draft_0006_dues_payments.py"
     ).read_text(encoding="utf-8")
-    assert 'down_revision: str | None = "0002"' in src
+    assert 'down_revision: str | None = "0005"' in src
     assert "CONTROLLER-RECHAIN after contacts+deals" in src
     # the locked trigger, exactly per 05_Schema §2
     assert "CREATE TRIGGER payments_no_overpay" in src
@@ -318,7 +318,7 @@ def _attempt_payment(app_engine: object, ids: dict[str, str], amount: str, out: 
                 out["result"] = "fail"
                 out["detail"] = str(getattr(exc, "orig", exc))
     finally:
-        conn.dispose()
+        conn.close()
 
 
 def _paid_total(admin: object) -> Decimal:
@@ -404,7 +404,7 @@ def test_concurrent_double_pay_exactly_one_fails(pg_engines, dues_seed):  # noqa
         th.join(timeout=30)
         assert not th.is_alive(), "racer hung — overpay trigger is not locking"
     finally:
-        conn1.dispose()
+        conn1.close()
     assert out2["result"] == "fail", out2
     assert "ERR_OVERPAY" in out2["detail"], out2
     assert _paid_total(admin) == D("60.00")
