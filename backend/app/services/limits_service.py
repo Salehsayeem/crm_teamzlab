@@ -17,6 +17,7 @@ from app.core.responses import ApiError
 from app.core.stores import get_ttl_store
 from app.db.repository import TenantRepository
 from app.models import Contact, Pipeline, Workspace
+from app.models.billing import Subscription
 
 CACHE_TTL = 60  # seconds — cap decisions may lag reality by this much (R-E7)
 
@@ -57,6 +58,23 @@ def effective_plan(plan: str, trial_ends_at: datetime | None, now: datetime | No
     return TRIAL_PLAN if trial_active(trial_ends_at, now) else (plan or "free")
 
 
+async def subscription_plan(session: AsyncSession, tenant_id: uuid.UUID) -> str | None:
+    """Billing seam (P2.16, R-B1): an active/trialing subscription overrides
+    the workspace plan; None → fall back to the trial_ends_at seam."""
+    repo = TenantRepository(session, tenant_id)
+    row = await session.execute(
+        repo.tenant_filter(
+            Subscription,
+            select(Subscription)
+            .where(Subscription.status.in_(("active", "trialing")))
+            .order_by(Subscription.created_at.desc(), Subscription.id.desc())
+            .limit(1),
+        )
+    )
+    found: Subscription | None = row.scalars().first()
+    return found.plan if found is not None else None
+
+
 def limit_for(plan: str, resource: str) -> int | None:
     return LIMITS.get(plan, LIMITS["free"]).get(resource)
 
@@ -74,7 +92,12 @@ async def enforce_limit(session: AsyncSession, tenant_id: uuid.UUID, resource: s
     """Raise 403 when the workspace's (trial-aware) plan cap is reached."""
     res = await session.execute(select(Workspace).where(Workspace.id == tenant_id))
     ws = res.scalar_one_or_none()
-    plan = effective_plan(ws.plan, ws.trial_ends_at) if ws is not None else "free"
+    plan = "free"
+    if ws is not None:
+        # billing seam (P2.16, R-B1): a paid subscription beats the trial clock
+        plan = (await subscription_plan(session, tenant_id)) or effective_plan(
+            ws.plan, ws.trial_ends_at
+        )
     limit = limit_for(plan, resource)
     if limit is None:
         return
