@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     whatsapp_access_token: str = ""
     whatsapp_verify_token: str = ""
     whatsapp_app_secret: str = ""
+    # PWA push (P2.17; pywebpush per 04_TRD §1.1 ruling R-P20) — VAPID env-only
+    # (hard rule 10): private signs sends, public is the browser applicationServerKey
+    push_vapid_public_key: str = ""
+    push_vapid_private_key: str = ""
+    push_vapid_subject: str = ""
     bkash_app_key: str = ""
     bkash_app_secret: str = ""
     bkash_username: str = ""

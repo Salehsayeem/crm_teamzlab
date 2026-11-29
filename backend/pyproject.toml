@@ -24,3 +24,8 @@ addopts = "-q"
 module = ["celery", "celery.*"]
 # celery 5.4 ships no py.typed marker (TRD §1 stack) — untyped import accepted
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pywebpush"]
+# pywebpush 2.0.0 ships no py.typed marker (P2.17, R-P20) — untyped import accepted
+ignore_missing_imports = true

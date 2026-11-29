@@ -11,6 +11,8 @@ redis==5.2.1
 # auth (P1.5) — required by 04_TRD §4.1 (argon2id + JWT), pins added to TRD §1.1
 pyjwt==2.10.1
 argon2-cffi==23.1.0
+# PWA push (P2.17) — wave-3 ruling R-P20 (04_TRD §1.1); transitive deps: py_vapid, cryptography, requests, aiohttp
+pywebpush==2.0.0
 # test / tooling
 pytest==8.3.4
 httpx==0.28.1
