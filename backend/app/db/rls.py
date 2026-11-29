@@ -16,16 +16,16 @@ TENANT_TABLES: list[str] = [
     "channel_accounts",
     "messages",
     "lead_inbox",
-    # P2.13+ appends: audit_logs, subscriptions, invoices, files
+    "files",
+    # P2.15+ appends: audit_logs, subscriptions, invoices
 ]
 
 # P2.14 (R-G6): tenant tables whose policies ship inside 0010 instead of
 # TENANT_TABLES — 0008 runs BEFORE 0010 creates these tables, so listing them
 # in TENANT_TABLES would break the fresh-DB migration chain. The coverage
 # test counts the union of both registries.
-DRAFT_POLICY_TABLES: frozenset[str] = frozenset(
-    {"channel_accounts", "messages", "lead_inbox"}
-)
+DRAFT_POLICY_TABLES: frozenset[str] = frozenset({"channel_accounts", "messages", "lead_inbox"})
+
 
 def add_tenant_policy(table: str) -> str:
     """Return the three statements enabling tenant isolation on `table`.

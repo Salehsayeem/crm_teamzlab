@@ -24,3 +24,8 @@ addopts = "-q"
 module = ["celery", "celery.*"]
 # celery 5.4 ships no py.typed marker (TRD §1 stack) — untyped import accepted
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+# boto3/botocore ship no py.typed markers (TRD §1.1 wave-3 ruling R-P20)
+ignore_missing_imports = true
