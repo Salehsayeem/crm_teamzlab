@@ -58,6 +58,13 @@ describe("Press (§5 button active state)", () => {
     expect(html).toContain("disabled");
     expect(html).toContain("Save");
   });
+
+  it("strips framer-motion animation props (type-level guard; typecheck fails if the Omit regresses)", () => {
+    // @ts-expect-error Press must not expose framer-motion props (CLAUDE.md rule 5)
+    renderToStaticMarkup(<Press initial={{ opacity: 0 }}>x</Press>);
+    // @ts-expect-error Press must not expose framer-motion props (CLAUDE.md rule 5)
+    renderToStaticMarkup(<Press whileHover={{ scale: 1.05 }}>x</Press>);
+  });
 });
 
 describe("Sheet (§5 bottom sheet)", () => {
