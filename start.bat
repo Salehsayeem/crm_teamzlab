@@ -42,7 +42,7 @@ if errorlevel 1 (
 )
 
 echo Ensuring the bikri_app role and crm_teamzlab database exist...
-call "backend\.venv\Scripts\python.exe" -c "import psycopg; c = psycopg.connect('postgresql://postgres:postgres@localhost:5432/postgres', autocommit=True); cur = c.cursor(); cur.execute(\"DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bikri_app') THEN CREATE ROLE bikri_app LOGIN NOBYPASSRLS PASSWORD 'app'; END IF; END \$\$\"); cur.execute(\"SELECT 1 FROM pg_database WHERE datname = 'crm_teamzlab'\"); cur.fetchall() or cur.execute('CREATE DATABASE crm_teamzlab'); c.close()"
+call "backend\.venv\Scripts\python.exe" -c "import psycopg; c = psycopg.connect('postgresql://postgres:postgres@localhost:5432/postgres', autocommit=True); cur = c.cursor(); cur.execute(\"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'bikri_app') THEN CREATE ROLE bikri_app LOGIN NOBYPASSRLS PASSWORD 'app'; END IF; END $$\"); cur.execute(\"SELECT 1 FROM pg_database WHERE datname = 'crm_teamzlab'\"); cur.fetchall() or cur.execute('CREATE DATABASE crm_teamzlab'); c.close()"
 if errorlevel 1 goto :db_failed
 
 if not exist "backend\.env" (
