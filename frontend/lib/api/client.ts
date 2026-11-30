@@ -10,12 +10,12 @@ const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
  * CLAUDE.md rule 6 — all frontend fetches go through this client; no
  * hand-written fetch anywhere else.
  *
- * 401 wiring (02_AppFlow §1: max 1 refresh retry, never a silent loop):
- * a 401 outside /api/v1/auth/* triggers a single-flight POST /auth/refresh
- * (refresh token rides an httpOnly cookie, so every request is sent with
- * credentials: "include"). Success re-issues the request once with the new
- * bearer; failure or a second 401 notifies onUnauthorized (session cleared,
- * routed to /login) instead of retrying again.
+ * 401 wiring (02_AppFlow §1: max 1 refresh retry, then logout, never a
+ * silent loop): a 401 outside /api/v1/auth/* triggers a single-flight
+ * POST /auth/refresh (refresh token rides an httpOnly cookie, so every
+ * request is sent with credentials: "include"). The request is re-issued once
+ * with the new bearer; refresh failure — or a 401 on the retried request —
+ * notifies onUnauthorized (session cleared, routed to /login).
  */
 let getAuthToken: () => string | null = () => null;
 let onTokenRefreshed: ((token: string) => void) | null = null;
@@ -34,7 +34,6 @@ export function setAuthCallbacks(callbacks: {
 }
 
 const AUTH_PREFIX = "/api/v1/auth/";
-const RETRY_HEADER = "x-bikri-auth-retry";
 
 /** In-flight refresh shared app-wide so parallel 401s rotate the token once. */
 let refreshInFlight: Promise<string | null> | null = null;
@@ -57,11 +56,6 @@ export function createApiClient(fetch?: (input: RequestInfo | URL, init?: Reques
       if (response.status !== 401) return;
       // auth endpoints own their 401s (e.g. expired refresh) — surface, never loop
       if (schemaPath.startsWith(AUTH_PREFIX)) return;
-      // the retried request 401'd again: refresh is exhausted (max 1 retry)
-      if (request.headers.get(RETRY_HEADER)) {
-        onUnauthorized?.();
-        return;
-      }
       refreshInFlight ??= doFetch(
         new Request(`${baseUrl}/api/v1/auth/refresh`, {
           method: "POST",
@@ -83,10 +77,15 @@ export function createApiClient(fetch?: (input: RequestInfo | URL, init?: Reques
         return;
       }
       onTokenRefreshed?.(token);
+      // Retry exactly once (02_AppFlow §1). openapi-fetch does not re-run
+      // middleware on a returned Response, so the retry's status is inspected
+      // HERE: if even the fresh token is rejected, the session is exhausted —
+      // logout (onUnauthorized) AND surface the 401 to the caller.
       const retry = new Request(request);
       retry.headers.set("Authorization", `Bearer ${token}`);
-      retry.headers.set(RETRY_HEADER, "1");
-      return doFetch(retry);
+      const retryResponse = await doFetch(retry);
+      if (retryResponse.status === 401) onUnauthorized?.();
+      return retryResponse;
     },
   });
   return client;

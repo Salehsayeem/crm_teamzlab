@@ -34,8 +34,8 @@ Screen-by-screen routes, guards, actions, and the states every screen must handl
 |---|---|---|---|
 | `/signup` | Phone (+BD country locked v1) or email → request OTP | sending / cooldown-60s resend / too-many-attempts | M0 |
 | `/verify` | 6-digit OTP input (auto-advance, paste support) | wrong-code ×5 lockout / expired / resend | M0 |
-| `/login` | Phone/email + OTP or password | unverified-number path → `/verify` | M0 |
-| `/forgot-password` | Email reset flow | sent / invalid-token | M0 |
+| `/login` | Phone/email + OTP | unverified-number path → `/verify` | M0 |
+| `/forgot-password` | Phone OTP re-issue + verify flow (OTP-only auth; no passwords) | sent / invalid-token | M0 |
 
 ### Onboarding (auth; Owner only; once)
 | Route | Screen | Pri |

@@ -9,7 +9,6 @@ import {
 type Call = {
   url: string;
   auth: string | null;
-  retry: string | null;
   credentials: RequestCredentials;
 };
 
@@ -25,7 +24,6 @@ function makeFetch(script: {
     calls.push({
       url: req.url,
       auth: req.headers.get("Authorization"),
-      retry: req.headers.get("x-bikri-auth-retry"),
       credentials: req.credentials,
     });
     const key = req.url.includes("/auth/refresh") ? "refresh" : "resource";
@@ -64,7 +62,6 @@ describe("401 -> refresh -> retry wiring (app-wide, P3.5)", () => {
     expect(isRefresh).toEqual([false, true, false]);
     expect(calls[0].auth).toBe("Bearer tok-1");
     expect(calls[2].auth).toBe("Bearer tok-2");
-    expect(calls[2].retry).toBe("1");
   });
 
   it("restores a session on reload: 401 with no stored token still refreshes", async () => {
@@ -119,7 +116,7 @@ describe("401 -> refresh -> retry wiring (app-wide, P3.5)", () => {
     expect(calls.length).toBe(5);
   });
 
-  it("max 1 retry: the retried 401 surfaces without a second refresh", async () => {
+  it("double 401: retried request rejected too -> logout fires (max 1 retry)", async () => {
     const { calls, fetchFn } = makeFetch({
       resource: [401, 401],
       refresh: REFRESH_OK(),
@@ -128,13 +125,14 @@ describe("401 -> refresh -> retry wiring (app-wide, P3.5)", () => {
     setAuthCallbacks({ onUnauthorized: () => void unauthorized++ });
     const client = createApiClient(fetchFn);
     const { response } = await client.GET("/api/v1/contacts");
-    // openapi-fetch does not re-run middleware on a returned retry Response,
-    // so the surfaced 401 goes to the caller; the header guard keeps us safe
-    // even if that semantics changes (never more than one refresh+retry).
+    // 02_AppFlow section 1: max 1 refresh retry, then logout. The retry is
+    // issued inside onResponse (openapi-fetch would not re-run middleware on
+    // a returned Response), so its 401 both fires onUnauthorized AND
+    // surfaces to the caller.
     expect(response.status).toBe(401);
     expect(calls.filter((c) => c.url.includes("/auth/refresh")).length).toBe(1);
     expect(calls.length).toBe(3);
-    expect(unauthorized).toBe(0);
+    expect(unauthorized).toBe(1);
   });
 
   it("auth endpoints own their 401s (no refresh attempt, no loop)", async () => {

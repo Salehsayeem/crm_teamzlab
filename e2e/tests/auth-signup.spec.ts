@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { pinLocaleEn, readOtpFromBackendLog } from "./helpers";
 
+// The auth golden path needs the real backend, which CI does not
+// provision (frontend-only e2e job; ledgered for P4 hardening).
+test.skip(process.env.CI, "auth e2e needs the local backend (not provisioned in CI)");
+
 // Unique number per run: the OTP cooldown (60s per target, config.py) must
 // never collide with a previous run's target.
 const phone = `+8801 7${String(Math.floor(10_000_000 + Math.random() * 89_999_999))}`.replace(

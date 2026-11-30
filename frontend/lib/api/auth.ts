@@ -1,11 +1,13 @@
 import { api } from "@/lib/api/client";
 
 /**
- * Auth contract (frozen backend, FR-101..106): OTP-only. Endpoints and
- * payloads are the generated OpenAPI types; the codegen types responses as
- * opaque `{}` so the envelope is asserted here — { ok, data | error.code } per
- * backend app.core.responses. Purpose values are pinned by the otp_codes
- * CHECK constraint ('signup' | 'login' | 'reset').
+ * Auth contract (frozen backend, FR-101..106): OTP-only. Calls go through the
+ * generated client with LITERAL paths so request payloads are compile-checked
+ * against OtpRequestIn/OtpVerifyIn (schema.d.ts — rule 6: OpenAPI is the
+ * contract source; a payload drift fails typecheck and the drift gate).
+ * Codegen types responses opaque, so the response envelope is asserted here —
+ * { ok, data | error.code } per backend app.core.responses. Purpose values
+ * are pinned by the otp_codes CHECK constraint ('signup' | 'login' | 'reset').
  */
 export type OtpPurpose = "signup" | "login" | "reset";
 
@@ -22,40 +24,48 @@ type Envelope<T> =
   | { ok: true; data: T }
   | { ok: false; error: { code: string; message: string } };
 
-async function post<T>(
-  path: "/api/v1/auth/otp/request" | "/api/v1/auth/otp/verify",
-  body: Record<string, string | null>,
-): Promise<AuthResult<T>> {
+function decode<T>(
+  response: Response,
+  data: unknown,
+  error: unknown,
+): AuthResult<T> {
+  const envelope = (response.ok ? data : error) as Envelope<T> | undefined;
+  if (envelope?.ok === true) return { ok: true, data: envelope.data };
+  if (envelope?.ok === false) return { ok: false, code: envelope.error.code };
+  return { ok: false, code: response.status >= 500 ? "ERR_SERVER" : "ERR_HTTP" };
+}
+
+export async function requestOtp(
+  target: string,
+  purpose: OtpPurpose,
+): Promise<AuthResult<{ sent: boolean }>> {
   try {
-    const { data, error, response } = await api.POST(path, {
-      body: body as never,
+    const { data, error, response } = await api.POST("/api/v1/auth/otp/request", {
+      body: { target, purpose },
     });
-    const envelope = (response.ok ? data : error) as unknown as Envelope<T> | undefined;
-    if (envelope?.ok === true) return { ok: true, data: envelope.data };
-    if (envelope?.ok === false) return { ok: false, code: envelope.error.code };
-    return { ok: false, code: response.status >= 500 ? "ERR_SERVER" : "ERR_HTTP" };
+    return decode(response, data, error);
   } catch {
     return { ok: false, code: "ERR_NETWORK" };
   }
 }
 
-export function requestOtp(
-  target: string,
-  purpose: OtpPurpose,
-): Promise<AuthResult<{ sent: boolean }>> {
-  return post("/api/v1/auth/otp/request", { target, purpose });
-}
-
-export function verifyOtp(input: {
+export async function verifyOtp(input: {
   target: string;
   purpose: OtpPurpose;
   code: string;
   workspaceName?: string | null;
 }): Promise<AuthResult<VerifyOk>> {
-  return post("/api/v1/auth/otp/verify", {
-    target: input.target,
-    purpose: input.purpose,
-    code: input.code,
-    workspace_name: input.workspaceName ?? null,
-  });
+  try {
+    const { data, error, response } = await api.POST("/api/v1/auth/otp/verify", {
+      body: {
+        target: input.target,
+        purpose: input.purpose,
+        code: input.code,
+        workspace_name: input.workspaceName ?? null,
+      },
+    });
+    return decode(response, data, error);
+  } catch {
+    return { ok: false, code: "ERR_NETWORK" };
+  }
 }
