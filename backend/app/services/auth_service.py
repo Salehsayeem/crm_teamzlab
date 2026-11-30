@@ -23,6 +23,7 @@ from app.core.security import (
 from app.core.stores import get_ttl_store
 from app.integrations.sms import get_sms_provider
 from app.models import OtpCode, RefreshToken, User, UserMembership, Workspace
+from app.services import audit_service
 
 
 def _now() -> datetime:
@@ -172,7 +173,19 @@ async def verify_otp(
         new_user = False
         if tid is None or role is None:
             raise ApiError("ERR_NO_WORKSPACE", "no workspace membership", 403)
-    return _issue(session, user_id=user.id, tid=tid, role=role), user, tid, role, new_user
+    result = _issue(session, user_id=user.id, tid=tid, role=role)
+    # FR-905: every successful login appends auth.login (a fresh signup's
+    # first login included — R-H5)
+    await audit_service.log(
+        session,
+        tid,
+        audit_service.ACTION_LOGIN,
+        actor_id=user.id,
+        entity="user",
+        entity_id=user.id,
+        ip=ip,
+    )
+    return result, user, tid, role, new_user
 
 
 async def rotate_refresh(session: AsyncSession, raw_presented: str) -> dict[str, Any]:

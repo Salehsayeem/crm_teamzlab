@@ -34,6 +34,7 @@ from app.db.repository import TenantRepository
 from app.db.session import schedule_dispatch
 from app.models.contacts import Company, Contact, CustomField, ImportJob, ImportRowError
 from app.models.workspace import UserMembership, Workspace
+from app.services import audit_service
 from app.services.limits_service import effective_plan, enforce_limit, limit_for
 from app.tasks.base import run_in_tenant
 
@@ -658,11 +659,25 @@ async def update_contact(
 
 
 async def soft_delete_contact(
-    session: AsyncSession, tenant_id: uuid.UUID, contact_id: uuid.UUID
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    contact_id: uuid.UUID,
+    actor_id: uuid.UUID | None = None,
+    ip: str | None = None,
 ) -> dict[str, Any]:
     repo = TenantRepository(session, tenant_id)
     contact = await _scoped_one(session, repo, Contact, contact_id, message="contact not found")
     contact.deleted_at = utcnow()
+    # FR-905 (R-H3): actor_id is None until the API passes claims.sub
+    await audit_service.log(
+        session,
+        tenant_id,
+        audit_service.ACTION_CONTACT_DELETE,
+        actor_id=actor_id,
+        entity="contact",
+        entity_id=contact.id,
+        ip=ip,
+    )
     return {"id": str(contact.id), "deleted": True}
 
 
@@ -1192,9 +1207,9 @@ async def export_page(
     tenant_id: uuid.UUID,
     limit: int = MAX_EXPORT_ROWS,
     cursor: str | None = None,
+    actor_id: uuid.UUID | None = None,
+    ip: str | None = None,
 ) -> tuple[str, str | None]:
-    # TODO(audit): FR-905 `export.run` audit event is written by the audit
-    # service landing in P2.15 — intentionally no audit call here yet.
     repo = TenantRepository(session, tenant_id)
     stmt = repo.tenant_filter(Contact, select(Contact).where(Contact.deleted_at.is_(None)))
     stmt = _keyset_order(
@@ -1220,4 +1235,14 @@ async def export_page(
         }
         for c in rows
     ]
+    # FR-905 (R-H3): actor_id is None until the API passes claims.sub
+    await audit_service.log(
+        session,
+        tenant_id,
+        audit_service.ACTION_EXPORT_RUN,
+        actor_id=actor_id,
+        entity="contact",
+        diff={"rows": len(contacts)},
+        ip=ip,
+    )
     return export_csv(contacts), _next_cursor(list(rows), clamp_limit(limit, MAX_EXPORT_ROWS))

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.responses import ApiError
 from app.core.security import create_invite_token, decode_invite_token
 from app.models import User, UserMembership, Workspace
+from app.services import audit_service
 from app.services.limits_service import effective_plan, limit_for
 
 
@@ -113,7 +114,11 @@ async def join(session: AsyncSession, token: str) -> dict[str, Any]:
 
 
 async def change_role(
-    session: AsyncSession, tenant_id: uuid.UUID, membership_id: uuid.UUID, new_role: str
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    new_role: str,
+    actor_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     res = await session.execute(
         select(UserMembership).where(UserMembership.id == membership_id)
@@ -123,12 +128,26 @@ async def change_role(
         raise ApiError("ERR_NOT_FOUND", "membership not found", 404)
     if m.role == "owner":
         raise ApiError("ERR_FORBIDDEN", "cannot change the owner role", 403)
+    old_role = m.role
     m.role = new_role
+    # FR-905 (R-H3): actor_id is None until the API passes claims.sub
+    await audit_service.log(
+        session,
+        tenant_id,
+        audit_service.ACTION_ROLE_CHANGE,
+        actor_id=actor_id,
+        entity="membership",
+        entity_id=m.id,
+        diff={"from": old_role, "to": new_role},
+    )
     return {"membership_id": str(m.id), "role": new_role}
 
 
 async def deactivate(
-    session: AsyncSession, tenant_id: uuid.UUID, membership_id: uuid.UUID
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    actor_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     res = await session.execute(
         select(UserMembership).where(UserMembership.id == membership_id)
@@ -139,4 +158,14 @@ async def deactivate(
     if m.role == "owner":
         raise ApiError("ERR_FORBIDDEN", "cannot deactivate the owner", 403)
     m.deactivated_at = _now()
+    # FR-905 (R-H3): actor_id is None until the API passes claims.sub
+    await audit_service.log(
+        session,
+        tenant_id,
+        audit_service.ACTION_DEACTIVATE,
+        actor_id=actor_id,
+        entity="membership",
+        entity_id=m.id,
+        diff={"role": m.role},
+    )
     return {"membership_id": str(m.id), "deactivated": True}
