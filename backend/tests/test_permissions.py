@@ -36,6 +36,11 @@ CASES = [
     ("viewer", "deals.write", False),
     ("viewer", "members.invite", False),
     ("viewer", "billing.manage", False),
+    # wave A3: saved views are personal — every role manages its own
+    ("owner", "views.manage", True),
+    ("admin", "views.manage", True),
+    ("member", "views.manage", True),
+    ("viewer", "views.manage", True),
 ]
 
 

@@ -18,6 +18,9 @@ ACTIONS = (
     "settings.write",
     "billing.manage",
     "audit.read",
+    # wave A3: saved views are personal — every role manages its own (02_AppFlow
+    # §2 "filters + saved views" lives on both the contacts and pipeline screens)
+    "views.manage",
 )
 
 MATRIX: dict[str, frozenset[str]] = {
@@ -30,12 +33,13 @@ MATRIX: dict[str, frozenset[str]] = {
             "deals.write",
             "members.invite",
             "settings.write",
+            "views.manage",
         }
     ),
     "member": frozenset(
-        {"contacts.read", "contacts.write", "deals.read", "deals.write"}
+        {"contacts.read", "contacts.write", "deals.read", "deals.write", "views.manage"}
     ),
-    "viewer": frozenset({"contacts.read", "deals.read"}),
+    "viewer": frozenset({"contacts.read", "deals.read", "views.manage"}),
 }
 
 
