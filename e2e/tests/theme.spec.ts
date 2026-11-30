@@ -1,10 +1,24 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// bn is the SSR default (FR-105), so a fresh context renders Bengali labels.
+// Pin the locale cookie (same persist envelope lib/locale.ts writes) to keep
+// this theme test locale-independent and its locator meaningful.
+async function pinLocaleEn(page: Page) {
+  await page.context().addCookies([
+    {
+      name: "bikri-locale",
+      value: encodeURIComponent(JSON.stringify({ state: { locale: "en" }, version: 0 })),
+      url: "http://localhost:3000",
+    },
+  ]);
+}
 
 // P3.1 visual smoke (03_UI_Spec §1): the .dark toggle flips the surface token
 // and the choice survives a reload (zustand persist + pre-paint script).
 test("theme toggle flips html.dark, the surface token, and persists", async ({
   page,
 }) => {
+  await pinLocaleEn(page);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   const html = page.locator("html");

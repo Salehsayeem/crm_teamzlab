@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n:parity": "node scripts/check-message-parity.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.62.16",

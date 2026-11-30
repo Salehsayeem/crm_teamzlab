@@ -96,6 +96,12 @@
   }
 }
 
+/* §2 Bengali leading rule: when locale = bn, body line-height +0.05em minimum
+   (conjuncts/matras clip at tight leading). Tailwind body default is 1.5. */
+html[lang="bn"] body {
+  line-height: 1.55;
+}
+
 /*
  * Tailwind 4 CSS-first mapping: utilities (bg-surface-0, text-ink, rounded-sm,
  * shadow-sm, font-sans, …) resolve these at runtime so the .dark override applies

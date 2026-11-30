@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import { APP_NAME } from "@/lib/brand";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 import "./globals.css";
@@ -21,17 +23,21 @@ export const metadata: Metadata = {
   title: APP_NAME,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  // locale attr wired with next-intl at P3.4 (bn/en, 02_AppFlow §1)
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body
         className={`${inter.variable} ${notoBengali.variable} bg-surface-0 font-sans text-ink antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
-        {children}
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

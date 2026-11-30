@@ -79,6 +79,9 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+      # P3.4: bn/en message files must carry identical key sets (CLAUDE.md rule 4).
+      # Dependency-free script — runs before install so drift fails fast.
+      - run: node scripts/check-message-parity.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22

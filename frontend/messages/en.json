@@ -1,5 +1,15 @@
 {
   "theme": {
     "toggle": "Toggle theme"
+  },
+  "locale": {
+    "switch": "Switch language",
+    "names": {
+      "bn": "বাংলা",
+      "en": "English"
+    }
+  },
+  "numerals": {
+    "toggle": "Toggle Bengali numerals"
   }
 }
