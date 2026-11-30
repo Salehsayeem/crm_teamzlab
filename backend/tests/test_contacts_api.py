@@ -244,7 +244,7 @@ def test_export_member_ok(monkeypatch):
 
 def test_import_upload_member_ok(monkeypatch):
     async def fake_create_import(
-        session, tid, created_by, filename, content, entity, mapping, dedupe="skip"
+        session, tid, created_by, filename, content, entity, mapping, on_duplicate="skip"
     ):
         return {
             "job_id": "j-1",
@@ -288,7 +288,7 @@ def test_import_upload_empty_body_is_enveloped():
 
 
 def test_import_mapping_and_status_endpoints(monkeypatch):
-    async def fake_apply(session, tid, user_id, job_id, mapping, dedupe="skip"):
+    async def fake_apply(session, tid, user_id, job_id, mapping, on_duplicate="skip"):
         return {"job_id": str(job_id), "status": "pending"}
 
     async def fake_get(session, tid, job_id):
@@ -694,19 +694,19 @@ def test_dispatch_after_commit():
 
 
 # ---------------------------------------------------------------------------
-# Wave A3: per-row-validity preview + dedupe choice (02_AppFlow §3 step 1)
+# Wave A3: per-row-validity preview + on_duplicate choice (02_AppFlow §3 step 1)
 # ---------------------------------------------------------------------------
 
 
 def test_import_preview_endpoint_gate_and_forwarding(monkeypatch):
-    async def fake_preview(session, tid, job_id, mapping, dedupe="skip"):
+    async def fake_preview(session, tid, job_id, mapping, on_duplicate="skip"):
         return {
             "total_rows": 3,
             "valid": 1,
             "invalid": 2,
             "errors": [],
             "errors_truncated": False,
-            "dedupe": dedupe,
+            "on_duplicate": on_duplicate,
         }
 
     monkeypatch.setattr(contacts_service, "preview_import", fake_preview)
@@ -715,20 +715,20 @@ def test_import_preview_endpoint_gate_and_forwarding(monkeypatch):
     jid = uuid.uuid4()
     resp = client.post(
         f"/api/v1/imports/{jid}/preview",
-        json={"mapping": {"name": "name"}, "dedupe": "error"},
+        json={"mapping": {"name": "name"}, "on_duplicate": "error"},
     )
     assert resp.status_code == 200
-    assert resp.json()["data"]["dedupe"] == "error"  # policy echoed for the UI
+    assert resp.json()["data"]["on_duplicate"] == "error"  # policy echoed for the UI
     assert _client_for("viewer", app).post(
         f"/api/v1/imports/{jid}/preview", json={"mapping": {}}
     ).status_code == 403
 
 
-def test_import_mapping_dedupe_param_forwarded(monkeypatch):
+def test_import_mapping_on_duplicate_param_forwarded(monkeypatch):
     seen: list = []
 
-    async def fake_apply(session, tid, user_id, job_id, mapping, dedupe="skip"):
-        seen.append(dedupe)
+    async def fake_apply(session, tid, user_id, job_id, mapping, on_duplicate="skip"):
+        seen.append(on_duplicate)
         return {"job_id": str(job_id), "status": "pending"}
 
     monkeypatch.setattr(contacts_service, "apply_import_mapping", fake_apply)
@@ -736,19 +736,19 @@ def test_import_mapping_dedupe_param_forwarded(monkeypatch):
     jid = uuid.uuid4()
     assert (
         _client_for("member", app)
-        .post(f"/api/v1/imports/{jid}/mapping", json={"mapping": {}, "dedupe": "error"})
+        .post(f"/api/v1/imports/{jid}/mapping", json={"mapping": {}, "on_duplicate": "error"})
         .status_code
         == 200
     )
     assert seen == ["error"]
-    # bad policy → 422 envelope (Literal on the request model)
+    # bad policy -> 422 envelope (Literal on the request model)
     resp = _client_for("member", app).post(
-        f"/api/v1/imports/{jid}/mapping", json={"mapping": {}, "dedupe": "merge"}
+        f"/api/v1/imports/{jid}/mapping", json={"mapping": {}, "on_duplicate": "overwrite"}
     )
     assert resp.status_code == 422
 
 
-def test_db_preview_and_dedupe_flow(pg_engines, crm_seeded, async_app_engine, monkeypatch):  # noqa: F811
+def test_db_preview_and_error_policy_flow(pg_engines, crm_seeded, async_app_engine, monkeypatch):  # noqa: F811
     admin, app_engine = pg_engines
     job_id = uuid.uuid4()
     rows = [
@@ -781,7 +781,7 @@ def test_db_preview_and_dedupe_flow(pg_engines, crm_seeded, async_app_engine, mo
 
     async def flow(session):
         validity = await contacts_service.preview_import(
-            session, TID, job_id, mapping, dedupe="error"
+            session, TID, job_id, mapping, on_duplicate="error"
         )
         assert validity["total_rows"] == 3
         assert (validity["valid"], validity["invalid"]) == (1, 2)
@@ -791,20 +791,22 @@ def test_db_preview_and_dedupe_flow(pg_engines, crm_seeded, async_app_engine, mo
             "ERR_PHONE_INVALID",
         }
         job = await contacts_service.apply_import_mapping(
-            session, TID, UID, job_id, mapping, dedupe="error"
+            session, TID, UID, job_id, mapping, on_duplicate="error"
         )
         assert job["status"] == "pending"
-        assert job["mapping"]["dedupe"] == "error"
+        assert job["mapping"]["on_duplicate"] == "error"
         assert "rows" not in job["mapping"]  # payloads dropped at apply
 
     async_app_engine(TENANT_A, flow)
 
-    # worker step: dedupe=error counts the duplicate as FAILED, not skipped
+    # worker step: on_duplicate=error counts the duplicate as FAILED, not skipped
     sync_maker = sessionmaker(bind=app_engine, expire_on_commit=False)
     with sync_maker() as session:
         with session.begin():
             session.execute(text(tenant_guc_sql(TID)))
-            contacts_service.run_import(session, TID, job_id, rows, mapping, UID, dedupe="error")
+            contacts_service.run_import(
+                session, TID, job_id, rows, mapping, UID, on_duplicate="error"
+            )
 
     with admin.connect() as conn:
         job = conn.execute(
@@ -820,3 +822,186 @@ def test_db_preview_and_dedupe_flow(pg_engines, crm_seeded, async_app_engine, mo
         )}
         assert codes == {"ERR_DUPLICATE_PHONE", "ERR_PHONE_INVALID"}
         assert conn.execute(text("SELECT count(*) FROM contacts")).scalar() == 1
+
+
+# ---------------------------------------------------------------------------
+# Wave A3 fix round: merge = fill-blanks-only (controller ruling) + xlsx upload
+# ---------------------------------------------------------------------------
+
+
+def test_db_merge_fills_blanks_only(pg_engines, crm_seeded, async_app_engine):  # noqa: F811
+    """The ruling: incoming non-null values fill ONLY fields empty/null on the
+    matched contact; nothing non-null is ever overwritten. Merged rows appear
+    in the row report (row number + MERGED_WITH_EXISTING + contact id +
+    which fields were filled)."""
+    admin, app_engine = pg_engines
+    job_id = uuid.uuid4()
+    existing_id = uuid.uuid4()
+
+    async def seed(session):
+        from app.models.contacts import Contact, ImportJob
+
+        session.add(
+            Contact(
+                id=existing_id,
+                tenant_id=uuid.UUID(TENANT_A),
+                name="Existing Guy",
+                primary_phone="+8801700000999",
+                email=None,  # blank → filled
+                address=None,  # blank → filled
+                created_by=UID,
+            )
+        )
+        session.add(
+            ImportJob(
+                id=job_id,
+                tenant_id=uuid.UUID(TENANT_A),
+                created_by=UID,
+                entity="contact",
+                status="pending",
+                total_rows=1,
+            )
+        )
+
+    async_app_engine(TENANT_A, seed)
+
+    rows = [
+        {
+            "name": "Incoming Name",  # existing non-null → NEVER overwritten
+            "phone": "+8801700000999",
+            "email": "new@mail.test",
+            "address": "Dhaka",
+            "tags": "vip; retail",
+        }
+    ]
+    mapping = {
+        "name": "name",
+        "phone": "primary_phone",
+        "email": "email",
+        "address": "address",
+        "tags": "tags",
+    }
+
+    sync_maker = sessionmaker(bind=app_engine, expire_on_commit=False)
+    with sync_maker() as session:
+        with session.begin():
+            session.execute(text(tenant_guc_sql(TID)))
+            contacts_service.run_import(session, TID, job_id, rows, mapping, UID, "merge")
+
+    with admin.connect() as conn:
+        c = conn.execute(
+            text(
+                "SELECT name, email, address, tags FROM contacts WHERE id=:i"
+            ),
+            {"i": existing_id},
+        ).one()
+        assert c.name == "Existing Guy"  # no-overwrite path
+        assert c.email == "new@mail.test"  # fill-blanks path
+        assert c.address == "Dhaka"
+        assert list(c.tags) == ["vip", "retail"]
+        job = conn.execute(
+            text("SELECT imported_rows, skipped_rows, failed_rows FROM import_jobs WHERE id=:j"),
+            {"j": job_id},
+        ).one()
+        assert tuple(job) == (1, 0, 0)  # merged rows count as applied
+        entry = conn.execute(
+            text(
+                "SELECT row_number, error_code, raw_value, column_name "
+                "FROM import_row_errors WHERE import_job_id=:j"
+            ),
+            {"j": job_id},
+        ).one()
+        assert entry.row_number == 1
+        assert entry.error_code == "MERGED_WITH_EXISTING"
+        assert entry.raw_value == str(existing_id)  # "merged with existing contact <id>"
+        assert set((entry.column_name or "").split(",")) == {"email", "address", "tags"}
+
+
+def test_db_merge_in_file_duplicate_pair(pg_engines, crm_seeded, async_app_engine):  # noqa: F811
+    """Two valid rows with the same phone under merge: the first creates the
+    contact, the second fill-blanks merges into it — one contact, both rows
+    accounted, row 2 carries the merge entry."""
+    admin, app_engine = pg_engines
+    job_id = uuid.uuid4()
+    rows = [
+        {"name": "First Guy", "phone": "+8801700000988", "email": "first@mail.test"},
+        {"name": "Second Guy", "phone": "+8801700000988", "address": "Gazipur"},
+    ]
+    mapping = {"name": "name", "phone": "primary_phone", "email": "email", "address": "address"}
+
+    async def seed(session):
+        from app.models.contacts import ImportJob
+
+        session.add(
+            ImportJob(
+                id=job_id,
+                tenant_id=uuid.UUID(TENANT_A),
+                created_by=UID,
+                entity="contact",
+                status="pending",
+                total_rows=2,
+            )
+        )
+
+    async_app_engine(TENANT_A, seed)
+
+    sync_maker = sessionmaker(bind=app_engine, expire_on_commit=False)
+    with sync_maker() as session:
+        with session.begin():
+            session.execute(text(tenant_guc_sql(TID)))
+            contacts_service.run_import(session, TID, job_id, rows, mapping, UID, "merge")
+
+    with admin.connect() as conn:
+        contacts = conn.execute(
+            text("SELECT name, email, address FROM contacts ORDER BY created_at, id")
+        ).fetchall()
+        assert len(contacts) == 1
+        assert contacts[0].name == "First Guy"  # first row's non-null survives
+        assert contacts[0].email == "first@mail.test"
+        assert contacts[0].address == "Gazipur"  # filled from row 2
+        job = conn.execute(
+            text("SELECT imported_rows, skipped_rows, failed_rows FROM import_jobs WHERE id=:j"),
+            {"j": job_id},
+        ).one()
+        assert tuple(job) == (2, 0, 0)  # 0 silent losses: both rows applied
+        entry = conn.execute(
+            text(
+                "SELECT row_number, error_code, raw_value, column_name "
+                "FROM import_row_errors WHERE import_job_id=:j"
+            ),
+            {"j": job_id},
+        ).one()
+        assert (entry.row_number, entry.error_code) == (2, "MERGED_WITH_EXISTING")
+        assert entry.column_name == "address"
+        assert conn.execute(
+            text("SELECT id FROM contacts WHERE primary_phone=:p"), {"p": "+8801700000988"}
+        ).scalar() == uuid.UUID(entry.raw_value)
+
+
+def test_db_xlsx_upload_round_trip(pg_engines, crm_seeded, async_app_engine, monkeypatch):  # noqa: F811
+    """Uploading the xlsx the template ships parses to the SAME job payload
+    as the equivalent CSV (controller fix item 2: template is .xlsx, so
+    upload must read .xlsx)."""
+    from tests.test_contacts_import import _xlsx
+
+    monkeypatch.setattr(contacts_service, "schedule_dispatch", lambda *a, **kw: None)
+
+    async def upload(session, data, mapping):
+        return await contacts_service.create_import(
+            session, TID, UID, "upload.import", data, "contact", mapping
+        )
+
+    async def body(session):
+        xlsx = _xlsx(["name", "phone"], [["X Guy", "+8801700000955"]])
+        csv_bytes = b"name,phone\nX Guy,+8801700000955\n"
+        from_xlsx = await upload(session, xlsx, {"name": "name", "phone": "primary_phone"})
+        from_csv = await upload(session, csv_bytes, {"name": "name", "phone": "primary_phone"})
+        assert from_xlsx["columns"] == from_csv["columns"] == ["name", "phone"]
+        assert from_xlsx["preview"] == from_csv["preview"] == [
+            {"name": "X Guy", "phone": "+8801700000955"}
+        ]
+        assert from_xlsx["validity"]["total_rows"] == from_csv["validity"]["total_rows"] == 1
+        assert from_xlsx["validity"]["valid"] == from_csv["validity"]["valid"] == 1
+        assert from_xlsx["status"] == from_csv["status"] == "pending"  # mapping given → dispatch
+
+    async_app_engine(TENANT_A, body)

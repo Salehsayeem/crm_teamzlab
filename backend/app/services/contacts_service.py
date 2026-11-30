@@ -10,6 +10,7 @@ import csv
 import io
 import re
 import uuid
+import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -49,13 +50,14 @@ MAX_EXPORT_ROWS = 10_000  # NFR-10: ≤10k per request; clients chain by cursor
 MAX_IMPORT_ROWS = 10_000  # rows ride the broker/job row until files land (P2.13)
 MAX_BULK_IDS = 500
 # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": the UI offers a choice,
-# the server takes this param. merge is BLOCKED — the doc defines no merge
-# semantics (SRS FR-205 is silent too), so skip is default and error fails
-# the row; ruling ledgered in the wave-A3 report.
-DEDUPE_POLICIES = ("skip", "error")
+# the server takes this param. merge semantics ruled by the controller
+# (wave-A3 fix round): fill-blanks-only — the incoming row's non-null values
+# fill ONLY fields empty/null on the matched contact; nothing non-null is
+# ever overwritten. error fails the row with ERR_DUPLICATE_PHONE.
+ON_DUPLICATE_POLICIES = ("skip", "merge", "error")
 # preview shows the first N invalid rows per 02_AppFlow §3 step 1; the FULL
 # report stays with the async job (GET /imports/{id}/errors, ≤1000). Sample
-# size is not doc-stated — 50 mirrors the upload preview's bounded spirit.
+# size ruled by the controller (wave-A3 fix round): 50 stands.
 PREVIEW_ERROR_SAMPLE = 50
 
 # Bengali + English header aliases → canonical fields (BD chaos sheets, SRS §7)
@@ -286,6 +288,86 @@ def parse_csv(text_in: str) -> tuple[list[str], list[dict[str, str]]]:
     return columns, rows
 
 
+def _xml_tag(el: Any) -> str:
+    tag: str = el.tag
+    return tag.rsplit("}", 1)[-1]
+
+
+def _cell_text(cell: Any, shared: list[str]) -> str:
+    """One <c> element → text: shared-string refs, inline strings, cached
+    formula values and numeric cells all land as text (never crash on a
+    messy sheet — junk degrades to row errors downstream)."""
+    ctype = cell.get("t", "n")
+    if ctype == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter() if _xml_tag(t) == "t")
+    v = next((el for el in cell if _xml_tag(el) == "v"), None)
+    if v is None:
+        return ""
+    if ctype == "s":
+        idx = int(v.text or 0) if (v.text or "").strip().lstrip("-").isdigit() else 0
+        return shared[idx] if 0 <= idx < len(shared) else ""
+    return v.text or ""
+
+
+def _parse_xlsx(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+    """Minimal OOXML reader for the single-sheet, header-row files this
+    feature round-trips with template_xlsx() (stdlib zip + ElementTree — no
+    xlsx dependency exists and TRD §1 forbids adding one). Row elements the
+    sheet omits entirely cannot be counted; a row element with only empty
+    cells arrives as an all-empty dict, matching the CSV path."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        sheet_name = next(
+            (n for n in z.namelist() if n.startswith("xl/worksheets/sheet")), None
+        )
+        if sheet_name is None:
+            raise ApiError("ERR_IMPORT_INVALID_FILE", "no worksheet in the xlsx file", 400)
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            sroot = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            shared = [
+                "".join(t.text or "" for t in si.iter() if _xml_tag(t) == "t") for si in sroot
+            ]
+        root = ET.fromstring(z.read(sheet_name))
+        grid: dict[int, dict[int, str]] = {}
+        for row_el in (el for el in root.iter() if _xml_tag(el) == "row"):
+            cells = grid.setdefault(int(row_el.get("r") or len(grid) + 1), {})
+            pos = 0
+            for cell in (el for el in row_el if _xml_tag(el) == "c"):
+                letters = "".join(ch for ch in (cell.get("r") or "").upper() if ch.isalpha())
+                col = 0
+                for ch in letters:
+                    col = col * 26 + (ord(ch) - 64)
+                col = col - 1 if letters else pos
+                pos = col + 1
+                cells[col] = _cell_text(cell, shared)
+        if not grid or not any(v.strip() for v in grid.get(1, {}).values()):
+            raise ApiError("ERR_IMPORT_EMPTY_FILE", "the uploaded file has no header row", 400)
+        header = grid[1]
+        width = max(header) + 1
+        columns = [header.get(i, "") for i in range(width)]
+        rows = [
+            {c: cells.get(i, "") for i, c in enumerate(columns)}
+            for r, cells in sorted(grid.items())
+            if r > 1
+        ]
+        return columns, rows
+    except ApiError:
+        raise
+    except (zipfile.BadZipFile, ET.ParseError, ValueError, KeyError) as exc:
+        raise ApiError(
+            "ERR_IMPORT_INVALID_FILE", "the uploaded file is not a valid xlsx", 400
+        ) from exc
+
+
+def parse_import_file(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+    """Route by magic, not by filename/extension (clients lie): a PK zip is
+    xlsx, anything else is CSV text (utf-8-sig)."""
+    if data.startswith(b"PK\x03\x04"):
+        return _parse_xlsx(data)
+    return parse_csv(data.decode("utf-8-sig"))
+
+
 @dataclass
 class RowOutcome:
     row_number: int
@@ -313,17 +395,19 @@ def classify_rows(
     rows: list[dict[str, str]],
     mapping: dict[str, str],
     definitions: list[dict[str, Any]],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> list[RowOutcome]:
     """Pure import core: per-row outcome with full error accounting. In-file
     duplicate phones are skipped with ERR_DUPLICATE_PHONE; rows the DB rejects
     at insert time become ERR_DUPLICATE_PHONE failures in run_import.
 
-    dedupe policy (02_AppFlow §3 step 1 "dedupe choices (skip/merge)"): skip
-    (default) counts a duplicate as skipped; error fails the row instead —
-    merge is BLOCKED (doc names the choice but defines no merge semantics)."""
-    if dedupe not in DEDUPE_POLICIES:
-        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
+    on_duplicate policy (02_AppFlow §3 step 1 "dedupe choices (skip/merge)"):
+    skip (default) counts a duplicate as skipped; error fails the row; merge
+    passes the duplicate through as an import candidate — the fill-blanks
+    merge happens in run_import against the contact the insert collides with
+    (in-file AND pre-existing duplicates share that path)."""
+    if on_duplicate not in ON_DUPLICATE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "on_duplicate must be skip, merge, or error", 400)
     defs = _defs_for_entity(definitions, "contact")
     types_by_key = {d["key"]: str(d.get("type")) for d in defs}
     col_for = {tgt: col for col, tgt in mapping.items()}
@@ -399,14 +483,18 @@ def classify_rows(
         if errors:
             outcomes.append(RowOutcome(n, "fail", data, errors))
         elif data["primary_phone"] and data["primary_phone"] in seen_phones:
-            outcomes.append(
-                RowOutcome(
-                    n,
-                    "fail" if dedupe == "error" else "skip",
-                    data,
-                    [err("ERR_DUPLICATE_PHONE", "primary_phone", data["primary_phone"])],
+            if on_duplicate == "merge":
+                # let run_import's insert collide, then fill-blanks merge
+                outcomes.append(RowOutcome(n, "import", data))
+            else:
+                outcomes.append(
+                    RowOutcome(
+                        n,
+                        "fail" if on_duplicate == "error" else "skip",
+                        data,
+                        [err("ERR_DUPLICATE_PHONE", "primary_phone", data["primary_phone"])],
+                    )
                 )
-            )
         else:
             if data["primary_phone"]:
                 seen_phones.add(data["primary_phone"])
@@ -428,14 +516,15 @@ def preview_validity(
     rows: list[dict[str, str]],
     mapping: dict[str, str],
     definitions: list[dict[str, Any]],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> dict[str, Any]:
     """Per-row-validity preview (02_AppFlow §3 step 1): counts for every row,
     but only the first PREVIEW_ERROR_SAMPLE invalid rows in the payload — the
-    full report stays with the async job. Same codes as run ImportRowErrors."""
-    if dedupe not in DEDUPE_POLICIES:
-        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
-    outcomes = classify_rows(rows, mapping, definitions, dedupe)
+    full report stays with the async job. Same codes as run ImportRowErrors.
+    Under merge, in-file duplicates count as valid (they fill-blanks merge)."""
+    if on_duplicate not in ON_DUPLICATE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "on_duplicate must be skip, merge, or error", 400)
+    outcomes = classify_rows(rows, mapping, definitions, on_duplicate)
     counts = fold_counts(outcomes)
     invalid: list[dict[str, Any]] = [
         {
@@ -454,7 +543,7 @@ def preview_validity(
         "invalid": counts["skipped"] + counts["failed"],
         "errors": invalid[:PREVIEW_ERROR_SAMPLE],
         "errors_truncated": len(invalid) > PREVIEW_ERROR_SAMPLE,
-        "dedupe": dedupe,
+        "on_duplicate": on_duplicate,
     }
 
 
@@ -1048,7 +1137,7 @@ def dispatch_import(
     tenant_id: uuid.UUID,
     rows: list[dict[str, str]],
     mapping: dict[str, str],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> None:
     # rows ride the broker until the files/MinIO flow lands (P2.13, ruling R-A1);
     # queued to fire AFTER commit — before-commit dispatch loses jobs to
@@ -1056,7 +1145,7 @@ def dispatch_import(
     schedule_dispatch(
         session,
         run_import_task,
-        {"args": [str(job_id), str(tenant_id), rows, mapping, dedupe]},
+        {"args": [str(job_id), str(tenant_id), rows, mapping, on_duplicate]},
     )
 
 
@@ -1065,14 +1154,14 @@ async def create_import(
     tenant_id: uuid.UUID,
     created_by: uuid.UUID,
     filename: str,
-    content: str,
+    data: bytes,
     entity: str,
     mapping: dict[str, str] | None,
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> dict[str, Any]:
     if entity != "contact":
         raise ApiError("ERR_VALIDATION", "only contact imports exist in v1", 400)
-    columns, rows = parse_csv(content)
+    columns, rows = parse_import_file(data)
     if len(rows) > MAX_IMPORT_ROWS:
         raise ApiError("ERR_IMPORT_TOO_LARGE", f"max {MAX_IMPORT_ROWS} rows per import", 400)
     suggested = suggest_mapping(columns)
@@ -1081,7 +1170,7 @@ async def create_import(
     stored: dict[str, Any] = {"columns": columns}
     if resolved is not None:
         stored["map"] = resolved
-        stored["dedupe"] = dedupe
+        stored["on_duplicate"] = on_duplicate
     else:
         stored["rows"] = rows  # mapping phase will dispatch these (R-A1)
     job = ImportJob(
@@ -1095,7 +1184,7 @@ async def create_import(
     session.add(job)
     await session.flush()
     if resolved is not None:
-        dispatch_import(session, job.id, tenant_id, rows, resolved, dedupe)
+        dispatch_import(session, job.id, tenant_id, rows, resolved, on_duplicate)
     return {
         "job_id": str(job.id),
         "status": job.status,
@@ -1106,7 +1195,7 @@ async def create_import(
         # 02_AppFlow §3 step 1: preview carries per-row validity — evaluated
         # against the client mapping, else the auto-guess (always editable
         # downstream via POST /imports/{id}/preview)
-        "validity": preview_validity(rows, resolved or suggested, defs, dedupe),
+        "validity": preview_validity(rows, resolved or suggested, defs, on_duplicate),
     }
 
 
@@ -1115,7 +1204,7 @@ async def preview_import(
     tenant_id: uuid.UUID,
     job_id: uuid.UUID,
     mapping: dict[str, str],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> dict[str, Any]:
     """Validity preview for an edited mapping (02_AppFlow §3 step 1): no state
     change, no dispatch — the run still happens at mapping-apply."""
@@ -1130,7 +1219,7 @@ async def preview_import(
         raise ApiError("ERR_IMPORT_STATE", "row payloads missing — re-upload the file", 409)
     defs = await _field_defs(session, tenant_id, "contact")
     resolved = resolve_mapping(columns, mapping, defs, "contact")
-    return preview_validity(rows, resolved, defs, dedupe)
+    return preview_validity(rows, resolved, defs, on_duplicate)
 
 
 async def apply_import_mapping(
@@ -1139,14 +1228,14 @@ async def apply_import_mapping(
     user_id: uuid.UUID,
     job_id: uuid.UUID,
     mapping: dict[str, str],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> dict[str, Any]:
     repo = TenantRepository(session, tenant_id)
     job = await _scoped_one(session, repo, ImportJob, job_id, message="import job not found")
     if job.status != "mapping":
         raise ApiError("ERR_IMPORT_STATE", "job is not awaiting a mapping", 409)
-    if dedupe not in DEDUPE_POLICIES:
-        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
+    if on_duplicate not in ON_DUPLICATE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "on_duplicate must be skip, merge, or error", 400)
     stored = dict(job.mapping or {})
     columns = list(stored.get("columns") or [])
     rows = list(stored.get("rows") or [])
@@ -1154,10 +1243,10 @@ async def apply_import_mapping(
         raise ApiError("ERR_IMPORT_STATE", "row payloads missing — re-upload the file", 409)
     defs = await _field_defs(session, tenant_id, "contact")
     resolved = resolve_mapping(columns, mapping, defs, "contact")
-    job.mapping = {"columns": columns, "map": resolved, "dedupe": dedupe}  # drop row payloads
+    job.mapping = {"columns": columns, "map": resolved, "on_duplicate": on_duplicate}
     job.status = "pending"
     await session.flush()
-    dispatch_import(session, job.id, tenant_id, rows, resolved, dedupe)
+    dispatch_import(session, job.id, tenant_id, rows, resolved, on_duplicate)
     return _job_dict(job)
 
 
@@ -1211,6 +1300,55 @@ def _remaining_contact_slots(session: Any, tenant_id: uuid.UUID) -> int | None:
     return limit - int(live)
 
 
+def _merge_into_existing(
+    session: Any,
+    tenant_id: uuid.UUID,
+    d: dict[str, Any],
+    company_id: uuid.UUID | None,
+) -> tuple[list[str], uuid.UUID] | None:
+    """Fill-blanks-only merge (controller ruling, wave-A3 fix round): the
+    incoming row's non-null values fill ONLY fields empty/null on the matched
+    contact; nothing non-null is ever overwritten. Returns (filled fields,
+    existing contact id) — None when the conflicting contact vanished between
+    the failed insert and this lookup (race: fail the row instead)."""
+    existing = session.execute(
+        select(Contact).where(
+            Contact.tenant_id == tenant_id,
+            Contact.primary_phone == d.get("primary_phone"),
+            Contact.deleted_at.is_(None),
+        )
+    ).scalars().first()
+    if existing is None:
+        return None
+    filled: list[str] = []
+
+    def fill(field: str, incoming: Any, is_set: bool) -> None:
+        if incoming and not is_set:
+            setattr(existing, field, incoming)
+            filled.append(field)
+
+    fill("name", d.get("name"), bool((existing.name or "").strip()))
+    fill("secondary_phone", d.get("secondary_phone"), bool(existing.secondary_phone))
+    fill("email", d.get("email"), bool(existing.email))
+    fill("address", d.get("address"), bool(existing.address))
+    if company_id and not existing.company_id:
+        existing.company_id = company_id
+        filled.append("company")
+    if d.get("tags") and not existing.tags:
+        existing.tags = list(d["tags"])
+        filled.append("tags")
+    if d.get("custom"):
+        custom = dict(existing.custom or {})
+        for key, val in d["custom"].items():
+            if val is not None and key not in custom:
+                custom[key] = val
+                filled.append(f"custom.{key}")
+        if any(f.startswith("custom.") for f in filled):
+            existing.custom = custom
+    session.flush()
+    return filled, existing.id
+
+
 def run_import(
     session: Any,  # sync Session (Celery worker path; R-P09 transaction pooling)
     tenant_id: uuid.UUID,
@@ -1218,7 +1356,7 @@ def run_import(
     rows: list[dict[str, str]],
     mapping: dict[str, str],
     created_by: uuid.UUID | None = None,
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> None:
     """Worker body: classify → insert per row (savepoint per row so one bad
     row never kills the batch) → write row errors → fold counts → done."""
@@ -1240,7 +1378,7 @@ def run_import(
             )
         ).scalars().all()
     ]
-    outcomes = classify_rows(rows, mapping, defs, dedupe)
+    outcomes = classify_rows(rows, mapping, defs, on_duplicate)
     counts = fold_counts(outcomes)
     company_cache: dict[str, uuid.UUID] = {}
     error_rows: list[ImportRowError] = []
@@ -1309,10 +1447,27 @@ def run_import(
                 session.add(contact)
                 session.flush()
         except IntegrityError:
-            runtime_fails += 1
-            flush_error(
-                outcome.row_number, "ERR_DUPLICATE_PHONE", d.get("primary_phone"), "primary_phone"
-            )
+            merged = None
+            if on_duplicate == "merge":
+                # fill-blanks-only into the contact the insert collided with;
+                # merged rows count in imported_rows (applied, invariant kept)
+                merged = _merge_into_existing(session, repo.tenant_id, d, company_id)
+            if merged is not None:
+                filled_fields, existing_id = merged
+                # merge entries ride the row report: code marks the merge,
+                # raw_value = existing contact id, column_name = fields filled
+                flush_error(
+                    outcome.row_number, "MERGED_WITH_EXISTING", str(existing_id),
+                    ",".join(filled_fields) or None,
+                )
+            else:
+                runtime_fails += 1
+                flush_error(
+                    outcome.row_number,
+                    "ERR_DUPLICATE_PHONE",
+                    d.get("primary_phone"),
+                    "primary_phone",
+                )
         else:
             if remaining is not None:
                 remaining -= 1
@@ -1338,12 +1493,14 @@ def run_import_task(
     tenant_id: str,
     rows: list[dict[str, str]],
     mapping: dict[str, str],
-    dedupe: str = "skip",
+    on_duplicate: str = "skip",
 ) -> None:
     tid = uuid.UUID(tenant_id)
     run_in_tenant(
         tid,
-        lambda session: run_import(session, tid, uuid.UUID(job_id), rows, mapping, dedupe=dedupe),
+        lambda session: run_import(
+            session, tid, uuid.UUID(job_id), rows, mapping, on_duplicate=on_duplicate
+        ),
     )
 
 

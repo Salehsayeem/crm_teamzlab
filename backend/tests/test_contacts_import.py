@@ -116,7 +116,7 @@ def test_chaos_phone_only_lead_data_shape():
 
 
 # ---------------------------------------------------------------------------
-# Wave A3: dedupe choice (02_AppFlow §3) + per-row-validity preview + xlsx template
+# Wave A3: on_duplicate policy (02_AppFlow §3) + per-row-validity preview
 # ---------------------------------------------------------------------------
 
 
@@ -133,60 +133,74 @@ def _dup_mapping() -> dict[str, str]:
     return {"name": "name", "phone": "primary_phone"}
 
 
-def test_dedupe_policy_skip_vs_error():
-    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": skip = default and
-    # keeps the P2.4 accounting; error FAILS the row (counts as failed) while
-    # the ERR_DUPLICATE_PHONE code stays stable. merge is BLOCKED (doc names
-    # the choice but defines no merge semantics — wave-A3 report).
+def test_on_duplicate_policy_matrix():
+    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)". skip = default and
+    # keeps the P2.4 accounting; error FAILS the row (ERR_DUPLICATE_PHONE
+    # stays, accounting moves skipped -> failed); merge passes the duplicate
+    # through as an import candidate — the fill-blanks merge happens against
+    # the DB row at insert time (controller ruling, wave-A3 fix round), so
+    # classify-level counts treat it as valid.
     from app.services.contacts_service import classify_rows, fold_counts
 
-    skip = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="skip")
-    fail = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="error")
+    cases = [
+        ("skip", {"total": 4, "imported": 1, "skipped": 1, "failed": 2}),
+        ("merge", {"total": 4, "imported": 2, "skipped": 0, "failed": 2}),
+        ("error", {"total": 4, "imported": 1, "skipped": 0, "failed": 3}),
+    ]
+    for policy, expected in cases:
+        outcomes = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate=policy)
+        assert fold_counts(outcomes) == expected, policy
 
-    assert fold_counts(skip) == {"total": 4, "imported": 1, "skipped": 1, "failed": 2}
-    assert fold_counts(fail) == {"total": 4, "imported": 1, "skipped": 0, "failed": 3}
+    skip = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="skip")
+    assert skip[1].status == "skip"
+    assert skip[1].errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
+    assert skip[1].errors[0]["column_name"] == "phone"
 
-    dupe_skip = skip[1]
-    assert dupe_skip.status == "skip"
-    assert dupe_skip.errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
-    assert dupe_skip.errors[0]["column_name"] == "phone"
+    fail = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="error")
+    assert fail[1].status == "fail"
+    assert fail[1].errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
 
-    dupe_fail = fail[1]
-    assert dupe_fail.status == "fail"
-    assert dupe_fail.errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
+    merge = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="merge")
+    assert merge[1].status == "import"  # merge target resolved at insert time
+    assert merge[1].errors == []
 
 
-def test_dedupe_skip_is_the_default():
+def test_on_duplicate_skip_is_the_default():
     from app.services.contacts_service import classify_rows, fold_counts
 
     outcomes = classify_rows(_dup_sheet_rows(), _dup_mapping(), [])
     assert fold_counts(outcomes) == {"total": 4, "imported": 1, "skipped": 1, "failed": 2}
 
 
-def test_dedupe_unknown_policy_rejected():
+def test_on_duplicate_unknown_policy_rejected():
     import pytest
 
     from app.core.responses import ApiError
     from app.services.contacts_service import classify_rows
 
     with pytest.raises(ApiError) as exc:
-        classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="merge")
+        classify_rows(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="overwrite")
     assert exc.value.code == "ERR_VALIDATION"
 
 
-def test_preview_validity_counts_codes_and_dedupe():
+def test_preview_validity_counts_codes_and_policy():
     from app.services.contacts_service import preview_validity
 
-    body = preview_validity(_dup_sheet_rows(), _dup_mapping(), [], dedupe="error")
+    body = preview_validity(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="error")
     assert body["total_rows"] == 4
     assert body["valid"] == 1
     assert body["invalid"] == 3
-    assert body["dedupe"] == "error"
+    assert body["on_duplicate"] == "error"
     codes = {e["error_code"] for e in body["errors"]}
     assert codes == {"ERR_DUPLICATE_PHONE", "ERR_PHONE_INVALID", "ERR_NAME_REQUIRED"}
     dupe = next(e for e in body["errors"] if e["error_code"] == "ERR_DUPLICATE_PHONE")
     assert dupe["row_number"] == 2 and dupe["column_name"] == "phone"
     assert dupe["raw_value"] == "+8801700000500"
+
+    # merge: the in-file duplicate is a valid merge candidate, not invalid
+    merged = preview_validity(_dup_sheet_rows(), _dup_mapping(), [], on_duplicate="merge")
+    assert merged["valid"] == 2 and merged["invalid"] == 2
+    assert "ERR_DUPLICATE_PHONE" not in {e["error_code"] for e in merged["errors"]}
 
 
 def test_preview_validity_sample_bound_honored():
@@ -211,8 +225,91 @@ def test_preview_validity_all_valid_has_no_truncation():
         "invalid": 0,
         "errors": [],
         "errors_truncated": False,
-        "dedupe": "skip",
+        "on_duplicate": "skip",
     }
+
+
+# ---------------------------------------------------------------------------
+# Wave A3 fix round: xlsx template + xlsx upload round-trip (stdlib zip)
+# ---------------------------------------------------------------------------
+
+
+def _xlsx(columns: list[str], data_rows: list[list[str]]) -> bytes:
+    """Hand-built single-sheet xlsx with SHARED STRINGS (what Excel writes)."""
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    strings = sorted({c for row in [columns] + data_rows for c in row})
+    sindex = {s: i for i, s in enumerate(strings)}
+    sst = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        + "".join(f"<si><t>{escape(s)}</t></si>" for s in strings)
+        + "</sst>"
+    )
+
+    def col(i: int) -> str:
+        return chr(65 + i)
+
+    def row_xml(r: int, values: list[str]) -> str:
+        cells = [
+            f'<c r="{col(i)}{r}" t="s"><v>{sindex[v]}</v></c>' for i, v in enumerate(values)
+        ]
+        return f'<row r="{r}">{"".join(cells)}</row>'
+
+    sheet = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        "<sheetData>"
+        + row_xml(1, columns)
+        + "".join(row_xml(r + 2, values) for r, values in enumerate(data_rows))
+        + "</sheetData></worksheet>"
+    )
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    off_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ct_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+    main_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    st = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    parts = {
+        "[Content_Types].xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Types xmlns="{ct_ns}">'
+            '<Default Extension="rels" ContentType="application/vnd'
+            '.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/xl/workbook.xml" ContentType="{st}.sheet.main+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{st}'
+            '.worksheet+xml"/>'
+            f'<Override PartName="/xl/sharedStrings.xml" ContentType="{st}'
+            '.sharedStrings+xml"/>'
+            "</Types>"
+        ),
+        "_rels/.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Relationships xmlns="{rel_ns}">'
+            f'<Relationship Id="rId1" Type="{off_ns}/officeDocument" Target="xl/workbook.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/workbook.xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<workbook xmlns="{main_ns}" xmlns:r="{off_ns}">'
+            '<sheets><sheet name="template" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        ),
+        "xl/_rels/workbook.xml.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Relationships xmlns="{rel_ns}">'
+            f'<Relationship Id="rId1" Type="{off_ns}/worksheet" Target="worksheets/sheet1.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/sharedStrings.xml": sst,
+        "xl/worksheets/sheet1.xml": sheet,
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(name, xml)
+    return buf.getvalue()
 
 
 def test_template_xlsx_zip_contract():
@@ -236,3 +333,94 @@ def test_template_xlsx_zip_contract():
     for header in TEMPLATE_HEADERS:
         assert f"<t>{header}</t>" in sheet
     assert "<sheetData>" in sheet
+
+
+def test_xlsx_round_trips_to_csv_parse():
+    """xlsx upload parses to the SAME (columns, rows) as the equivalent CSV —
+    the round-trip with the shipped template's format (controller fix item 2)."""
+    from app.services.contacts_service import parse_csv, parse_import_file
+
+    xlsx = _xlsx(
+        ["name", "phone"],
+        [
+            ["Ok Guy", "+8801700000801"],
+            ["Second Guy", "+8801700000802"],
+        ],
+    )
+    columns, rows = parse_import_file(xlsx)
+    assert columns == ["name", "phone"]
+    assert rows == [
+        {"name": "Ok Guy", "phone": "+8801700000801"},
+        {"name": "Second Guy", "phone": "+8801700000802"},
+    ]
+    assert (columns, rows) == parse_csv(
+        "name,phone\nOk Guy,+8801700000801\nSecond Guy,+8801700000802\n"
+    )
+
+
+def test_xlsx_messy_cells_degrade_not_crash():
+    """Formula cell (cached t="str" value), numeric phone cell, an empty
+    value cell and an empty row all parse; the junk lands in row errors
+    downstream, never in a crash (controller fix item 2)."""
+    import io
+    import zipfile
+
+    from app.services.contacts_service import classify_rows, fold_counts, parse_import_file
+
+    sheet = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        "<sheetData>"
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+        '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>8801700000901</v></c></row>'
+        '<row r="3"><c r="A3" t="str"><f>CONCAT("For","mula")</f><v>Formula</v></c>'
+        '<c r="B3" t="str"><f>1/0</f><v>call-084</v></c></row>'
+        '<row r="4"><c r="A4" t="s"><v>2</v></c><c r="B4"><v></v></c></row>'
+        '<row r="5"/>'
+        "</sheetData></worksheet>"
+    )
+    sst = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        "<si><t>name</t></si><si><t>phone</t></si><si><t>Nur</t></si></sst>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("xl/sharedStrings.xml", sst)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+    columns, rows = parse_import_file(buf.getvalue())
+    assert columns == ["name", "phone"]
+    assert rows == [
+        {"name": "Nur", "phone": "8801700000901"},  # numeric cell -> text
+        {"name": "Formula", "phone": "call-084"},  # formula cached value
+        {"name": "Nur", "phone": ""},  # empty value cell
+        {"name": "", "phone": ""},  # empty row kept (SRS §7 accounting)
+    ]
+    # the junk then fails classification with stable codes — not the parser
+    counts = fold_counts(classify_rows(rows, {"name": "name", "phone": "primary_phone"}, []))
+    assert counts["total"] == 4
+    assert counts["imported"] + counts["skipped"] + counts["failed"] == 4
+    assert counts["failed"] >= 1  # bad phone row lands as ERR_PHONE_INVALID
+
+
+def test_xlsx_invalid_zip_is_enveloped():
+    import pytest
+
+    from app.core.responses import ApiError
+    from app.services.contacts_service import parse_import_file
+
+    with pytest.raises(ApiError) as exc:
+        parse_import_file(b"PK\x03\x04 definitely not a zip")
+    assert exc.value.code == "ERR_IMPORT_INVALID_FILE"
+    assert exc.value.status == 400
+
+
+def test_csv_path_untouched_by_magic_routing():
+    from app.services.contacts_service import parse_import_file
+
+    columns, rows = parse_import_file(b"\xef\xbb\xbfname,phone\r\nA,+8801700000809\r\n")
+    assert columns == ["name", "phone"]
+    assert rows == [{"name": "A", "phone": "+8801700000809"}]
+
+

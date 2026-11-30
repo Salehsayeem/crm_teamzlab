@@ -93,9 +93,10 @@ class CustomFieldPatch(BaseModel):
 
 class MappingIn(BaseModel):
     mapping: dict[str, str]
-    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": skip is the default;
-    # error fails duplicate rows (merge semantics are doc-undefined — BLOCKED)
-    dedupe: Literal["skip", "error"] = "skip"
+    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": merge ruled
+    # fill-blanks-only (wave-A3 fix round — nothing non-null is overwritten);
+    # skip is the default, error fails duplicate rows
+    on_duplicate: Literal["skip", "merge", "error"] = "skip"
 
 
 # ---------------------------------------------------------------------------
@@ -334,13 +335,13 @@ async def create_import(
     session: Session,
     entity: str = "contact",
     mapping: str | None = None,
-    dedupe: Literal["skip", "error"] = "skip",
+    on_duplicate: Literal["skip", "merge", "error"] = "skip",
 ) -> dict[str, Any]:
-    # CSV arrives as the raw request body: multipart (python-multipart) and
-    # XLSX (openpyxl) would add dependencies, which Phase 2 forbids — both are
-    # ledgered concerns; the controller may switch to multipart when deps open.
+    # The file arrives as the raw request body (no multipart dep): routed by
+    # magic in the service — PK zip = .xlsx (stdlib-zip reader, wave-A3 fix),
+    # anything else = CSV text.
     _gate(claims, "contacts.write")
-    content = (await request.body()).decode("utf-8-sig")
+    data = await request.body()
     mapping_dict: dict[str, str] | None = None
     if mapping:
         try:
@@ -349,7 +350,8 @@ async def create_import(
             raise ApiError("ERR_IMPORT_MAPPING_INVALID", "mapping must be JSON", 400) from exc
     return ok(
         await contacts_service.create_import(
-            session, claims.tid, claims.sub, "upload.csv", content, entity, mapping_dict, dedupe
+            session, claims.tid, claims.sub, "upload.import", data, entity, mapping_dict,
+            on_duplicate,
         )
     )
 
@@ -363,7 +365,7 @@ async def preview_import(
     _gate(claims, "contacts.write")
     return ok(
         await contacts_service.preview_import(
-            session, claims.tid, job_id, body.mapping, body.dedupe
+            session, claims.tid, job_id, body.mapping, body.on_duplicate
         )
     )
 
@@ -375,7 +377,7 @@ async def apply_import_mapping(
     _gate(claims, "contacts.write")
     return ok(
         await contacts_service.apply_import_mapping(
-            session, claims.tid, claims.sub, job_id, body.mapping, body.dedupe
+            session, claims.tid, claims.sub, job_id, body.mapping, body.on_duplicate
         )
     )
 
