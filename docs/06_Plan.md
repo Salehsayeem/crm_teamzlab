@@ -57,7 +57,7 @@
 
 ## Phase 3 — UI Integration (routes per 02_AppFlow §2; tokens per 03_UI_Spec)
 
-- [ ] **P3.1** Design tokens: CSS vars light+dark (03_UI_Spec §1), typography (Inter + Noto Sans Bengali), spacing/radius/z/motion tokens; `.dark` toggle persisted (Zustand). Visual smoke in both themes.
+- [x] **P3.1** Design tokens: CSS vars light+dark (03_UI_Spec §1), typography (Inter + Noto Sans Bengali), spacing/radius/z/motion tokens; `.dark` toggle persisted (Zustand). Visual smoke in both themes. → done tokens + toggle + Inter/Noto Bengali via next/font (fabf352); vitest theme-store tests + Playwright smoke (e2e webServer boots frontend dev; CI e2e job installs frontend + chromium). Spec gap flagged: no §1 dark values for danger-soft/warn-soft.
 - [ ] **P3.2** Motion primitives (`components/motion/`): Fade/Press/Sheet wrappers, reduced-motion global; **components may not import Framer Motion directly** (lint rule).
 - [ ] **P3.3** API client generation in CI + `lib/api` typed fetchers; `formatMoney`/`formatNumber` with BD grouping + Bengali numerals (03_UI_Spec §2). Unit tests on formatting (lakh/crore cases).
 - [ ] **P3.4** i18n skeleton: next-intl, bn.json + en.json, key-parity CI check; locale switcher, numerals toggle (FR-105).
