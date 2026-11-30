@@ -79,4 +79,7 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
+      # Theme smoke (P3.1) boots the frontend dev server via webServer.
+      - run: corepack pnpm --dir ../frontend install --frozen-lockfile
+      - run: corepack pnpm exec playwright install --with-deps chromium
       - run: corepack pnpm exec playwright test
