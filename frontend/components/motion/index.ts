@@ -7,6 +7,7 @@ export { AnimatePresence } from "framer-motion";
 export { Fade } from "./Fade";
 export { Press } from "./Press";
 export { Sheet } from "./Sheet";
+export { Shake } from "./Shake";
 export {
   readMotionTokens,
   useMotionTokens,

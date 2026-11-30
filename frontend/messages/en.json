@@ -11,5 +11,100 @@
   },
   "numerals": {
     "toggle": "Toggle Bengali numerals"
+  },
+  "auth": {
+    "common": {
+      "loading": "Signing in…"
+    },
+    "signup": {
+      "title": "Create your Bikri workspace",
+      "subtitle": "No password, no card. We text you a 6-digit code.",
+      "identifierLabel": "Phone (Bangladesh) or email",
+      "identifierHint": "01XXXXXXXXX or you@example.com",
+      "identifierPlaceholder": "01712 345678",
+      "submit": "Send code",
+      "switchPrompt": "Already have an account?",
+      "switchLink": "Log in",
+      "invalidTarget": "Enter a valid Bangladeshi phone (+8801XXXXXXXXX) or email.",
+      "errors": {
+        "ERR_OTP_COOLDOWN": "Please wait a minute before requesting a new code.",
+        "ERR_RATE_LIMIT": "Too many attempts. Wait a minute and try again.",
+        "ERR_SERVER": "Something went wrong on our side. Try again.",
+        "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+        "ERR_HTTP": "Something went wrong. Try again.",
+        "ERR_FORBIDDEN": "You cannot sign up with this contact detail. Contact support."
+      }
+    },
+    "login": {
+      "title": "Log in to Bikri",
+      "subtitle": "Use your phone or email. We text/email you a 6-digit code.",
+      "identifierLabel": "Phone or email",
+      "identifierHint": "01XXXXXXXXX or you@example.com",
+      "identifierPlaceholder": "01712 345678",
+      "submit": "Send code",
+      "switchPrompt": "New to Bikri?",
+      "switchLink": "Create an account",
+      "forgotLink": "Forgot access?",
+      "invalidTarget": "Enter a valid Bangladeshi phone (+8801XXXXXXXXX) or email.",
+      "errors": {
+        "ERR_OTP_COOLDOWN": "Please wait a minute before requesting a new code.",
+        "ERR_RATE_LIMIT": "Too many attempts. Wait a minute and try again.",
+        "ERR_SERVER": "Something went wrong on our side. Try again.",
+        "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+        "ERR_HTTP": "Something went wrong. Try again.",
+        "ERR_FORBIDDEN": "You cannot log in with this contact detail. Contact support."
+      }
+    },
+    "verify": {
+      "title": "Enter the 6-digit code",
+      "subtitle": "We sent a code to {target}.",
+      "invalidLinkBody": "This verify link is missing or malformed. Request a new code.",
+      "invalidLinkSignup": "Sign up again",
+      "invalidLinkLogin": "Log in"
+    },
+    "forgot": {
+      "title": "Reset your access",
+      "subtitle": "No passwords here. We re-issue access with a 6-digit code sent to your phone or email.",
+      "identifierLabel": "Phone or email",
+      "identifierHint": "01XXXXXXXXX or you@example.com",
+      "identifierPlaceholder": "01712 345678",
+      "submit": "Send reset code",
+      "sentSubtitle": "We sent a reset code to {target}.",
+      "backToIdentifier": "Use a different phone/email",
+      "invalidTarget": "Enter a valid Bangladeshi phone (+8801XXXXXXXXX) or email.",
+      "errors": {
+        "ERR_OTP_COOLDOWN": "Please wait a minute before requesting a new code.",
+        "ERR_RATE_LIMIT": "Too many attempts. Wait a minute and try again.",
+        "ERR_SERVER": "Something went wrong on our side. Try again.",
+        "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+        "ERR_HTTP": "Something went wrong. Try again.",
+        "ERR_FORBIDDEN": "You cannot reset access for this contact detail. Contact support."
+      }
+    },
+    "otp": {
+      "codeLabel": "6-digit code",
+      "workspaceLabel": "Workspace name (optional)",
+      "workspacePlaceholder": "e.g. Rahim Store",
+      "submit": "Verify & continue",
+      "resend": "Resend code",
+      "resendIn": "Resend in {seconds} s",
+      "forbidden": {
+        "title": "No workspace found for this account",
+        "body": "Your account has no workspace membership. Ask your workspace owner to invite you, or sign up again to open a new workspace."
+      },
+      "errors": {
+        "ERR_OTP_INCOMPLETE": "Enter the full 6-digit code.",
+        "ERR_OTP_INVALID": "Wrong code. Check the SMS and try again.",
+        "ERR_OTP_EXPIRED": "This code expired. Request a new one.",
+        "ERR_OTP_LOCKED": "Too many wrong attempts. Request a new code.",
+        "ERR_OTP_CONSUMED": "This code was already used. Request a new one.",
+        "ERR_OTP_COOLDOWN": "Please wait a minute before requesting a new code.",
+        "ERR_RATE_LIMIT": "Too many attempts. Wait a minute and try again.",
+        "ERR_NO_WORKSPACE": "No workspace found for this account.",
+        "ERR_SERVER": "Something went wrong on our side. Try again.",
+        "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+        "ERR_HTTP": "Something went wrong. Try again."
+      }
+    }
   }
 }

@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { APP_NAME } from "@/lib/brand";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
+import SessionBridge from "@/components/session-bridge";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -35,6 +36,7 @@ export default async function RootLayout({
         className={`${inter.variable} ${notoBengali.variable} bg-surface-0 font-sans text-ink antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <SessionBridge />
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
         </NextIntlClientProvider>

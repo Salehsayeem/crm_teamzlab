@@ -1,0 +1,69 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { setAuthCallbacks, setAuthTokenGetter } from "@/lib/api/client";
+
+export type SessionUser = {
+  userId: string;
+  workspaceId: string;
+  role: string;
+};
+
+type SessionState = {
+  /** Access token (JWT); the refresh token stays in an httpOnly cookie. */
+  token: string | null;
+  user: SessionUser | null;
+  setSession: (session: { token: string; user: SessionUser }) => void;
+  /** Rotate the access token after a successful silent refresh. */
+  setToken: (token: string) => void;
+  clear: () => void;
+};
+
+export const SESSION_STORAGE_KEY = "bikri-session";
+
+/** Fresh store factory so tests (and future shells) can build isolated instances. */
+export const createSessionStore = () =>
+  create<SessionState>()(
+    persist(
+      (set) => ({
+        token: null,
+        user: null,
+        setSession: ({ token, user }) => set({ token, user }),
+        setToken: (token) => set({ token }),
+        clear: () => set({ token: null, user: null }),
+      }),
+      {
+        name: SESSION_STORAGE_KEY,
+        storage: createJSONStorage(() => localStorage),
+      },
+    ),
+  );
+
+export const useSessionStore = createSessionStore();
+
+/** Auth routes (02_AppFlow §1) — never redirect-loop a screen the user is on. */
+export function isAuthRoute(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/verify" ||
+    pathname === "/forgot-password"
+  );
+}
+
+/**
+ * Called once from the SessionBridge (client only): plugs the store into the
+ * P3.3 client — bearer source, silent-refresh rotation, and the 401-dead
+ * branch (clear + route to /login, 02_AppFlow §1).
+ */
+export function connectSession(): void {
+  setAuthTokenGetter(() => useSessionStore.getState().token);
+  setAuthCallbacks({
+    onToken: (token) => useSessionStore.getState().setToken(token),
+    onUnauthorized: () => {
+      useSessionStore.getState().clear();
+      if (typeof window !== "undefined" && !isAuthRoute(window.location.pathname)) {
+        window.location.assign("/login");
+      }
+    },
+  });
+}
