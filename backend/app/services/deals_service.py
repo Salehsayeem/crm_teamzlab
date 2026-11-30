@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import permissions
@@ -19,10 +19,12 @@ from app.db.base import utcnow
 from app.db.repository import TenantRepository
 from app.models.contacts import Contact
 from app.models.pipelines import Deal, Pipeline, Stage
+from app.services.contacts_service import clamp_limit, decode_cursor, encode_cursor
 from app.services.limits_service import enforce_limit
 
 MIN_STAGES = 3
 MAX_STAGES = 15
+DEALS_PAGE_MAX = 200
 _TWO_PLACES = Decimal("0.01")
 
 # dues domain (P2.12) registers; controller wires
@@ -423,7 +425,9 @@ async def list_deals(
     status: str | None = None,
     min_value: Decimal | None = None,
     max_value: Decimal | None = None,
-) -> list[dict[str, Any]]:
+    limit: int = DEALS_PAGE_MAX,
+    cursor: str | None = None,
+) -> dict[str, Any]:
     if status is not None and status not in ("open", "won", "lost"):
         raise ApiError("ERR_VALIDATION", "unknown status", 400)
     repo = TenantRepository(session, tid)
@@ -442,10 +446,21 @@ async def list_deals(
         stmt = stmt.where(Deal.value >= min_value)
     if max_value is not None:
         stmt = stmt.where(Deal.value <= max_value)
-    stmt = stmt.order_by(Deal.created_at.desc())
-    # bounded page — full keyset cursor lands with the board UI (P3.9)
-    stmt = stmt.limit(200)
-    return [_deal_dict(d) for d in (await session.execute(stmt)).scalars()]
+    # keyset cursor, contacts pattern — default page keeps the full-board
+    # behavior the Kanban relies on (04_TRD §5 virtualization is client-side)
+    effective = clamp_limit(limit, DEALS_PAGE_MAX)
+    stmt = stmt.order_by(Deal.created_at.desc(), Deal.id.desc())
+    if cursor:
+        ts, rid = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(Deal.created_at < ts, and_(Deal.created_at == ts, Deal.id < rid))
+        )
+    rows = (await session.execute(stmt.limit(effective))).scalars().all()
+    items = [_deal_dict(d) for d in rows]
+    next_cursor = (
+        encode_cursor(rows[-1].created_at, rows[-1].id) if len(rows) == effective else None
+    )
+    return {"items": items, "next_cursor": next_cursor}
 
 
 async def _valid_contact(session: AsyncSession, tid: uuid.UUID, contact_id: uuid.UUID) -> bool:

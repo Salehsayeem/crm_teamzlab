@@ -151,6 +151,8 @@ async def list_deals(
     status: Literal["open", "won", "lost"] | None = Query(default=None),
     min_value: Decimal | None = Query(default=None, ge=0),
     max_value: Decimal | None = Query(default=None, ge=0),
+    limit: int = Query(default=deals_service.DEALS_PAGE_MAX),
+    cursor: str | None = Query(default=None),
 ) -> dict[str, Any]:
     _gate(claims, "deals.read")
     return ok(
@@ -165,6 +167,8 @@ async def list_deals(
             status=status,
             min_value=min_value,
             max_value=max_value,
+            limit=limit,
+            cursor=cursor,
         )
     )
 

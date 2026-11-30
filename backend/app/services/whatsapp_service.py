@@ -17,12 +17,13 @@ Rulings (cost-if-wrong in the P2.14 report):
 
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Row, and_, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -33,13 +34,16 @@ from app.db.repository import TenantRepository
 from app.db.session import SessionLocal
 from app.integrations.whatsapp import get_meta_client
 from app.models.contacts import Contact
-from app.models.pipelines import Deal
+from app.models.pipelines import Deal, Pipeline, Stage
 from app.models.whatsapp import ChannelAccount, LeadInbox, Message
+from app.services import deals_service
+from app.services.contacts_service import clamp_limit, decode_cursor, encode_cursor
 
 logger = logging.getLogger("bikri.whatsapp")
 
 MAX_NAME_LEN = 80
 MAX_SNIPPET_LEN = 280
+MAX_PAGE = 100
 BD_COUNTRY_CODE = "880"
 
 
@@ -489,3 +493,225 @@ async def send_template(
     data = _outbound_data(message, contact)
     data["template_name"] = message.template_name
     return data
+
+
+# ---------------------------------------------------------------------------
+# Inbox read + triage (FR-501/503, 02_AppFlow P3.13) — endpoints READ the
+# entries parse_inbound parks; triage = convert | resolve | dismiss
+# ---------------------------------------------------------------------------
+
+INBOX_STATUSES = ("new", "done", "dismissed")
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return dt.astimezone(timezone.utc).isoformat() if dt else None
+
+
+async def _inbox_entry(
+    session: AsyncSession, repo: TenantRepository, entry_id: uuid.UUID
+) -> LeadInbox:
+    row = await session.execute(
+        repo.tenant_filter(LeadInbox, select(LeadInbox).where(LeadInbox.id == entry_id))
+    )
+    entry: LeadInbox | None = row.scalars().first()
+    if entry is None:
+        # other tenant's entry (or none) — indistinguishable 404 (RLS gate)
+        raise ApiError("ERR_NOT_FOUND", "inbox entry not found", 404)
+    return entry
+
+
+async def list_inbox(
+    session: AsyncSession,
+    repo: TenantRepository,
+    *,
+    status: str | None = None,
+    limit: int = 25,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """Triage list (02_AppFlow /app/inbox): newest first, optional status
+    filter; carries the capture-to-deal suggestion (FR-503 heuristic output)."""
+    if status is not None and status not in INBOX_STATUSES:
+        raise ApiError("ERR_VALIDATION", "unknown inbox status", 400)
+    effective = clamp_limit(limit, MAX_PAGE)
+    stmt = repo.tenant_filter(
+        LeadInbox,
+        select(LeadInbox, Contact.name, Contact.primary_phone).join(
+            Contact, Contact.id == LeadInbox.contact_id
+        ).where(Contact.deleted_at.is_(None)),
+    )
+    if status is not None:
+        stmt = stmt.where(LeadInbox.status == status)
+    stmt = stmt.order_by(LeadInbox.created_at.desc(), LeadInbox.id.desc())
+    if cursor:
+        ts, rid = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(
+                LeadInbox.created_at < ts,
+                and_(LeadInbox.created_at == ts, LeadInbox.id < rid),
+            )
+        )
+    rows = (await session.execute(stmt.limit(effective))).all()
+    items = [
+        {
+            "id": str(entry.id),
+            "status": entry.status,
+            "suggested_name": entry.suggested_name,
+            "snippet": entry.snippet,
+            "contact_id": str(entry.contact_id),
+            "contact_name": name,
+            "contact_phone": phone,
+            "message_id": str(entry.message_id) if entry.message_id else None,
+            "created_at": _iso(entry.created_at),
+        }
+        for entry, name, phone in rows
+    ]
+    return {"items": items, "next_cursor": _next_cursor_inbox(rows, effective)}
+
+
+def _next_cursor_inbox(rows: Sequence[Row[Any]], limit: int) -> str | None:
+    if len(rows) != limit:
+        return None
+    entry = rows[-1][0]
+    return encode_cursor(entry.created_at, entry.id)
+
+
+async def get_thread(
+    session: AsyncSession,
+    repo: TenantRepository,
+    entry_id: uuid.UUID,
+    *,
+    limit: int = 25,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """FR-502 thread for an inbox entry's contact — newest first, keyset on
+    (sent_at, id) — the same event time the timeline message branch sorts by."""
+    entry = await _inbox_entry(session, repo, entry_id)
+    effective = clamp_limit(limit, MAX_PAGE)
+    ts_col = func.coalesce(Message.sent_at, Message.created_at)
+    stmt = repo.tenant_filter(
+        Message, select(Message).where(Message.contact_id == entry.contact_id)
+    )
+    if cursor:
+        ts, rid = decode_cursor(cursor)
+        stmt = stmt.where(or_(ts_col < ts, and_(ts_col == ts, Message.id < rid)))
+    rows = (
+        await session.execute(
+            stmt.order_by(ts_col.desc(), Message.id.desc()).limit(effective)
+        )
+    ).scalars().all()
+    items = [
+        {
+            "id": str(m.id),
+            "direction": m.direction,
+            "body": m.body,
+            "status": m.status,
+            "template_name": m.template_name,
+            "sent_at": _iso(m.sent_at),
+            "created_at": _iso(m.created_at),
+        }
+        for m in rows
+    ]
+    next_cursor = (
+        encode_cursor(rows[-1].sent_at or rows[-1].created_at, rows[-1].id)
+        if len(rows) == effective
+        else None
+    )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+async def _default_pipeline_stage(
+    session: AsyncSession, repo: TenantRepository
+) -> tuple[Pipeline, Stage]:
+    """02_AppFlow §3: a capture-convert lands in the default pipeline, stage 1.
+    Default = first non-archived pipeline (position, then oldest)."""
+    pipeline: Pipeline | None = (
+        await session.execute(
+            repo.tenant_filter(
+                Pipeline,
+                select(Pipeline)
+                .where(Pipeline.archived_at.is_(None))
+                .order_by(Pipeline.position, Pipeline.created_at, Pipeline.id)
+                .limit(1),
+            )
+        )
+    ).scalars().first()
+    if pipeline is None:
+        raise ApiError("ERR_NO_PIPELINE", "create a pipeline first", 400)
+    stage: Stage | None = (
+        await session.execute(
+            repo.tenant_filter(
+                Stage,
+                select(Stage)
+                .where(Stage.pipeline_id == pipeline.id)
+                .order_by(Stage.position, Stage.id)
+                .limit(1),
+            )
+        )
+    ).scalars().first()
+    if stage is None:
+        raise ApiError("ERR_NO_PIPELINE", "pipeline has no stages", 400)
+    return pipeline, stage
+
+
+async def convert_entry(
+    session: AsyncSession,
+    repo: TenantRepository,
+    entry_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    role: str,
+    *,
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Capture-to-deal chip (FR-503, 02_AppFlow §3): confirm/correct the
+    suggested name → deal in the default pipeline, stage 1 → entry done."""
+    entry = await _inbox_entry(session, repo, entry_id)
+    if entry.status != "new":
+        raise ApiError("ERR_CONFLICT", "inbox entry already triaged", 409)
+    contact: Contact | None = (
+        await session.execute(
+            repo.tenant_filter(
+                Contact,
+                select(Contact).where(
+                    Contact.id == entry.contact_id, Contact.deleted_at.is_(None)
+                ),
+            )
+        )
+    ).scalars().first()
+    if contact is None:
+        raise ApiError("ERR_NOT_FOUND", "contact not found", 404)
+    pipeline, stage = await _default_pipeline_stage(session, repo)
+    # editable suggestion: request name wins, then the parked heuristic
+    # (message-text first line), then the phone fallback (same heuristic)
+    title = (name or "").strip() or entry.suggested_name or suggest_deal_name(
+        None, contact.primary_phone
+    )
+    deal = await deals_service.create_deal(
+        session,
+        repo.tenant_id,
+        actor_id,
+        role,
+        deals_service.DealCreateIn(
+            title=title,
+            pipeline_id=pipeline.id,
+            stage_id=stage.id,
+            contact_id=contact.id,
+            owner_id=contact.owner_id,
+        ),
+    )
+    entry.status = "done"
+    return {"deal_id": deal["id"], "entry_id": str(entry.id), "status": "done"}
+
+
+async def resolve_entry(
+    session: AsyncSession,
+    repo: TenantRepository,
+    entry_id: uuid.UUID,
+    *,
+    dismissed: bool = False,
+) -> dict[str, Any]:
+    """Triage without a deal: mark handled (done) or archive (dismissed)."""
+    entry = await _inbox_entry(session, repo, entry_id)
+    if entry.status != "new":
+        raise ApiError("ERR_CONFLICT", "inbox entry already triaged", 409)
+    entry.status = "dismissed" if dismissed else "done"
+    return {"id": str(entry.id), "status": entry.status}

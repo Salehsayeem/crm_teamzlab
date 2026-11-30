@@ -113,20 +113,20 @@ def test_viewer_cannot_create_deal(monkeypatch):
 
 
 def test_viewer_can_list_deals(monkeypatch):
-    async def fake_list(*args: Any, **kw: Any) -> list[dict[str, Any]]:
-        return []
+    async def fake_list(*args: Any, **kw: Any) -> dict[str, Any]:
+        return {"items": [], "next_cursor": None}
 
     _patch_service(monkeypatch, "list_deals", fake_list)
     client = TestClient(_app_for("viewer"))
     resp = client.get("/api/v1/deals")
     assert resp.status_code == 200
-    assert resp.json() == {"ok": True, "data": []}
+    assert resp.json() == {"ok": True, "data": {"items": [], "next_cursor": None}}
 
 
 def test_member_list_passes_role_and_sub(calls, monkeypatch):
     async def fake_list(session, tid, role, sub, **kw):  # type: ignore[no-untyped-def]
         calls.append({"role": role, "sub": sub})
-        return []
+        return {"items": [], "next_cursor": None}
 
     _patch_service(monkeypatch, "list_deals", fake_list)
     client = TestClient(_app_for("member"))
@@ -453,3 +453,47 @@ def test_create_deal_rejects_unknown_contact(seeded_ids, pg_engines):  # noqa: F
     import asyncio
 
     asyncio.run(flow())
+
+
+def test_deals_list_cursor_walk_with_mid_pagination_insert(api_client):  # noqa: F811
+    """Wave A2: GET /deals gained the contacts keyset cursor (board P3.9).
+    Keyset continuation: every page boundary stays stable even when a new deal
+    lands mid-walk — originals appear exactly once, the late insert belongs to
+    a fresh page 1 and is never duplicated into walked pages."""
+    created: set[str] = {DEAL_A}
+    for i in range(3):
+        resp = api_client.post(
+            "/api/v1/deals",
+            json={
+                "title": f"Cursor {i}",
+                "value": "100.00",
+                "pipeline_id": PIPELINE_A,
+                "stage_id": STAGE1,
+            },
+        )
+        assert resp.status_code == 200
+        created.add(resp.json()["data"]["id"])
+
+    page1 = api_client.get("/api/v1/deals", params={"limit": 2}).json()["data"]
+    assert len(page1["items"]) == 2 and page1["next_cursor"]
+    resp = api_client.post(
+        "/api/v1/deals",
+        json={
+            "title": "Late",
+            "value": "100.00",
+            "pipeline_id": PIPELINE_A,
+            "stage_id": STAGE1,
+        },
+    )
+    late_id = resp.json()["data"]["id"]
+
+    seen = [i["id"] for i in page1["items"]]
+    cursor = page1["next_cursor"]
+    while cursor:
+        page = api_client.get(
+            "/api/v1/deals", params={"limit": 2, "cursor": cursor}
+        ).json()["data"]
+        seen.extend(i["id"] for i in page["items"])
+        cursor = page["next_cursor"]
+    assert len(seen) == len(set(seen)) == 4  # no dupes, no skips
+    assert set(seen) == created and late_id not in seen

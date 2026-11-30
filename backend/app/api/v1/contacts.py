@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import allowed
 from app.core.responses import ApiError, ok
 from app.core.tenant import TenantClaims, get_claims, tenant_session
-from app.services import contacts_service
+from app.services import contacts_service, timeline_service
 
 router = APIRouter(tags=["contacts"])
 
@@ -152,6 +152,23 @@ async def get_contact(
 ) -> dict[str, Any]:
     _gate(claims, "contacts.read")
     return ok(await contacts_service.get_contact(session, claims.tid, contact_id))
+
+
+@router.get("/contacts/{contact_id}/timeline")
+async def get_contact_timeline(
+    contact_id: uuid.UUID,
+    claims: Claims,
+    session: Session,
+    limit: int = 25,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    # 360 timeline (FR-207, 05_Schema §3): activities ∪ messages ∪ payments ∪ deals
+    _gate(claims, "contacts.read")
+    return ok(
+        await timeline_service.contact_timeline(
+            session, claims.tid, contact_id, limit=limit, cursor=cursor
+        )
+    )
 
 
 @router.patch("/contacts/{contact_id}")

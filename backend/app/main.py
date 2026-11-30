@@ -9,6 +9,7 @@ from app.api.v1.contacts import router as contacts_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.dues import router as dues_router
 from app.api.v1.files import router as files_router
+from app.api.v1.inbox import inbox_router, messages_router
 from app.api.v1.members import router as members_router
 from app.api.v1.pipelines import deals_router, pipelines_router
 from app.api.v1.push import router as push_router
@@ -33,6 +34,8 @@ app.include_router(files_router, prefix="/api/v1")
 app.include_router(push_router, prefix="/api/v1")
 app.include_router(webhooks_router, prefix="/api/v1")
 app.include_router(workspace_router, prefix="/api/v1")
+app.include_router(inbox_router, prefix="/api/v1")
+app.include_router(messages_router, prefix="/api/v1")
 
 # CORS allowlist — never wildcard with credentials (04_TRD §4.9)
 app.add_middleware(
