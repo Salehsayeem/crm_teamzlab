@@ -1,16 +1,15 @@
 """files (P2.13): metadata table + tenant policy + deferred file FKs
 
-chained in wave-2 integration after 0010. Table mirrors 05_Schema §2;
+chained after 0011_audit_logs at the P2.15 merge (controller re-chain).
+Table mirrors 05_Schema §2;
 size_bytes CHECK caps at 10_485_760 (04_TRD §4.5). payments.receipt_file_id,
 import_jobs.error_report_file_id and messages.media_file_id shipped FK-less
 pending this table (contacts/dues/0010 comments say so) — the FKs land here.
 The tenant policy ships inline: R-P18 — never iterate the mutable
 TENANT_TABLES registry from inside a migration.
 
-DRAFT: controller re-chains
-
 Revision ID: 0012
-Revises: 0010
+Revises: 0011
 Create Date: 2026-11-30
 """
 
@@ -22,7 +21,7 @@ from alembic import op
 from app.db.rls import add_tenant_policy
 
 revision: str = "0012"
-down_revision: str | None = "0010"
+down_revision: str | None = "0011"
 branch_labels: str | None = None
 depends_on: str | None | Sequence[str] = None
 

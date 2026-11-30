@@ -24,6 +24,8 @@ TENANT_TABLES: list[str] = [
     # P2.13+ appends: audit_logs, files
     "files",
     # P2.15+ appends: audit_logs, subscriptions, invoices
+    # P2.15 (0011) — policy ships inside the migration (R-P18); re-chain folds the registry
+    "audit_logs",
 ]
 
 # P2.14 (R-G6): tenant tables whose policies ship inside 0010 instead of

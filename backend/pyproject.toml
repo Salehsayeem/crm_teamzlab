@@ -26,11 +26,11 @@ module = ["celery", "celery.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-<<<<<<< HEAD
 module = ["boto3", "boto3.*", "botocore", "botocore.*"]
 # boto3/botocore ship no py.typed markers (TRD §1.1 wave-3 ruling R-P20)
-=======
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = ["pywebpush"]
 # pywebpush 2.0.0 ships no py.typed marker (P2.17, R-P20) — untyped import accepted
->>>>>>> feat/p2-push
 ignore_missing_imports = true

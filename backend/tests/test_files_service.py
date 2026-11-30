@@ -140,8 +140,8 @@ def test_migration_spec():
         encoding="utf-8"
     )
     assert 'revision: str = "0012"' in src
-    assert 'down_revision: str | None = "0010"' in src
-    assert "DRAFT: controller re-chains" in src
+    assert 'down_revision: str | None = "0011"' in src
+    assert "0011_audit_logs" in src
     assert 'add_tenant_policy("files")' in src
     # 10MB CHECK mirrors the model (04_TRD §4.5)
     assert "10485760" in src
