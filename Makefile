@@ -25,4 +25,5 @@ seed:
 	cd backend && .venv/Scripts/python.exe -m scripts.seed
 
 client:
-	@echo "client generation lands with P3.3 (OpenAPI -> lib/api)"
+	cd backend && .venv/Scripts/python.exe -c "from app.main import app; import sys, json; json.dump(app.openapi(), sys.stdout)" > ../frontend/lib/api/openapi.json
+	cd frontend && corepack pnpm exec openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts

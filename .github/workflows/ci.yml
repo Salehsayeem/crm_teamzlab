@@ -48,6 +48,30 @@ jobs:
         run: pip install pip-audit && pip-audit
         continue-on-error: true
 
+  # P3.3: generated client is committed — regenerate from the live OpenAPI and
+  # fail if the committed output drifted from the contract.
+  client-drift:
+    runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: ci-schema-dump-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: corepack pnpm --dir frontend install --frozen-lockfile
+      - name: Regenerate lib/api from live OpenAPI (no DB needed)
+        run: |
+          cd backend && python -c "from app.main import app; import sys, json; json.dump(app.openapi(), sys.stdout)" > ../frontend/lib/api/openapi.json
+          corepack pnpm --dir frontend exec openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts
+      - name: Fail on drift
+        run: git diff --exit-code -- frontend/lib/api
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

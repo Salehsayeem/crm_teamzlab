@@ -40,6 +40,8 @@ Distilled from TECHNICAL_DESIGN.md for agent execution. **Versions:** majors/min
 
 **Wave-3 dependency rulings (R-P20, controller-approved 2026-11-30):** boto3 (MinIO/S3 client, P2.13) · stripe (global card billing, P2.16) · pywebpush (PWA push, P2.17) — implementers pin exact versions in backend/requirements.txt in the same commit; mypy overrides per untyped SDK follow the celery precedent. bKash/Nagad stay on httpx (no SDK exists).
 
+**Frontend API-client ruling (R-P21, controller-approved 2026-11-30):** openapi-typescript 7.13.0 (codegen, devDependency) + openapi-fetch 0.17.0 (runtime client, dependency) — P3.3; OpenAPI stays the single contract source (CLAUDE.md rule 6), generated output committed under `frontend/lib/api/` and drift-checked in CI (`make client` regenerates; `git diff --exit-code` fails CI on drift).
+
 ---
 
 ## 2. Repo & Folder Structure (monorepo)
