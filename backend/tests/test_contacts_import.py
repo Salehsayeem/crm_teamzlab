@@ -113,3 +113,126 @@ def test_chaos_phone_only_lead_data_shape():
     )
     # name-less rows fail loudly (no silent partials); importer can retry with fixes
     assert outcomes[0].status == "fail"
+
+
+# ---------------------------------------------------------------------------
+# Wave A3: dedupe choice (02_AppFlow §3) + per-row-validity preview + xlsx template
+# ---------------------------------------------------------------------------
+
+
+def _dup_sheet_rows() -> list[dict[str, str]]:
+    return [
+        {"name": "First", "phone": "+8801700000500"},
+        {"name": "Second", "phone": "+8801700000500"},  # in-file duplicate
+        {"name": "Unmapped Extra", "phone": "call-084"},  # invalid phone
+        {"name": "", "phone": "+8801700000600"},  # missing name
+    ]
+
+
+def _dup_mapping() -> dict[str, str]:
+    return {"name": "name", "phone": "primary_phone"}
+
+
+def test_dedupe_policy_skip_vs_error():
+    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": skip = default and
+    # keeps the P2.4 accounting; error FAILS the row (counts as failed) while
+    # the ERR_DUPLICATE_PHONE code stays stable. merge is BLOCKED (doc names
+    # the choice but defines no merge semantics — wave-A3 report).
+    from app.services.contacts_service import classify_rows, fold_counts
+
+    skip = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="skip")
+    fail = classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="error")
+
+    assert fold_counts(skip) == {"total": 4, "imported": 1, "skipped": 1, "failed": 2}
+    assert fold_counts(fail) == {"total": 4, "imported": 1, "skipped": 0, "failed": 3}
+
+    dupe_skip = skip[1]
+    assert dupe_skip.status == "skip"
+    assert dupe_skip.errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
+    assert dupe_skip.errors[0]["column_name"] == "phone"
+
+    dupe_fail = fail[1]
+    assert dupe_fail.status == "fail"
+    assert dupe_fail.errors[0]["error_code"] == "ERR_DUPLICATE_PHONE"
+
+
+def test_dedupe_skip_is_the_default():
+    from app.services.contacts_service import classify_rows, fold_counts
+
+    outcomes = classify_rows(_dup_sheet_rows(), _dup_mapping(), [])
+    assert fold_counts(outcomes) == {"total": 4, "imported": 1, "skipped": 1, "failed": 2}
+
+
+def test_dedupe_unknown_policy_rejected():
+    import pytest
+
+    from app.core.responses import ApiError
+    from app.services.contacts_service import classify_rows
+
+    with pytest.raises(ApiError) as exc:
+        classify_rows(_dup_sheet_rows(), _dup_mapping(), [], dedupe="merge")
+    assert exc.value.code == "ERR_VALIDATION"
+
+
+def test_preview_validity_counts_codes_and_dedupe():
+    from app.services.contacts_service import preview_validity
+
+    body = preview_validity(_dup_sheet_rows(), _dup_mapping(), [], dedupe="error")
+    assert body["total_rows"] == 4
+    assert body["valid"] == 1
+    assert body["invalid"] == 3
+    assert body["dedupe"] == "error"
+    codes = {e["error_code"] for e in body["errors"]}
+    assert codes == {"ERR_DUPLICATE_PHONE", "ERR_PHONE_INVALID", "ERR_NAME_REQUIRED"}
+    dupe = next(e for e in body["errors"] if e["error_code"] == "ERR_DUPLICATE_PHONE")
+    assert dupe["row_number"] == 2 and dupe["column_name"] == "phone"
+    assert dupe["raw_value"] == "+8801700000500"
+
+
+def test_preview_validity_sample_bound_honored():
+    from app.services.contacts_service import PREVIEW_ERROR_SAMPLE, preview_validity
+
+    rows = [{"name": f"R{i}", "phone": "junk"} for i in range(100)]
+    body = preview_validity(rows, {"name": "name", "phone": "primary_phone"}, [])
+    assert body["invalid"] == 100
+    assert len(body["errors"]) == PREVIEW_ERROR_SAMPLE
+    assert body["errors_truncated"] is True
+    assert [e["row_number"] for e in body["errors"]] == list(range(1, PREVIEW_ERROR_SAMPLE + 1))
+
+
+def test_preview_validity_all_valid_has_no_truncation():
+    from app.services.contacts_service import preview_validity
+
+    rows = [{"name": f"R{i}", "phone": f"+88017000070{i:02d}"} for i in range(3)]
+    body = preview_validity(rows, {"name": "name", "phone": "primary_phone"}, [])
+    assert body == {
+        "total_rows": 3,
+        "valid": 3,
+        "invalid": 0,
+        "errors": [],
+        "errors_truncated": False,
+        "dedupe": "skip",
+    }
+
+
+def test_template_xlsx_zip_contract():
+    import io
+    import zipfile
+
+    from app.services.contacts_service import TEMPLATE_HEADERS, template_xlsx
+
+    raw = template_xlsx()
+    assert raw[:2] == b"PK"  # zip magic — Excel/Sheets open it
+    z = zipfile.ZipFile(io.BytesIO(raw))
+    assert z.testzip() is None
+    assert set(z.namelist()) == {
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/worksheets/sheet1.xml",
+    }
+    sheet = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    for header in TEMPLATE_HEADERS:
+        assert f"<t>{header}</t>" in sheet
+    assert "<sheetData>" in sheet

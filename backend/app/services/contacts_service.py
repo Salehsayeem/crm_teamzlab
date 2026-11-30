@@ -10,6 +10,7 @@ import csv
 import io
 import re
 import uuid
+import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -47,6 +48,15 @@ TEMPLATE_HEADERS = list(CONTACT_FIELDS)
 MAX_EXPORT_ROWS = 10_000  # NFR-10: ≤10k per request; clients chain by cursor
 MAX_IMPORT_ROWS = 10_000  # rows ride the broker/job row until files land (P2.13)
 MAX_BULK_IDS = 500
+# 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": the UI offers a choice,
+# the server takes this param. merge is BLOCKED — the doc defines no merge
+# semantics (SRS FR-205 is silent too), so skip is default and error fails
+# the row; ruling ledgered in the wave-A3 report.
+DEDUPE_POLICIES = ("skip", "error")
+# preview shows the first N invalid rows per 02_AppFlow §3 step 1; the FULL
+# report stays with the async job (GET /imports/{id}/errors, ≤1000). Sample
+# size is not doc-stated — 50 mirrors the upload preview's bounded spirit.
+PREVIEW_ERROR_SAMPLE = 50
 
 # Bengali + English header aliases → canonical fields (BD chaos sheets, SRS §7)
 _ALIASES: dict[str, str] = {
@@ -300,11 +310,20 @@ def _coerce_custom_raw(ftype: str, raw: str) -> Any:
 
 
 def classify_rows(
-    rows: list[dict[str, str]], mapping: dict[str, str], definitions: list[dict[str, Any]]
+    rows: list[dict[str, str]],
+    mapping: dict[str, str],
+    definitions: list[dict[str, Any]],
+    dedupe: str = "skip",
 ) -> list[RowOutcome]:
     """Pure import core: per-row outcome with full error accounting. In-file
     duplicate phones are skipped with ERR_DUPLICATE_PHONE; rows the DB rejects
-    at insert time become ERR_DUPLICATE_PHONE failures in run_import."""
+    at insert time become ERR_DUPLICATE_PHONE failures in run_import.
+
+    dedupe policy (02_AppFlow §3 step 1 "dedupe choices (skip/merge)"): skip
+    (default) counts a duplicate as skipped; error fails the row instead —
+    merge is BLOCKED (doc names the choice but defines no merge semantics)."""
+    if dedupe not in DEDUPE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
     defs = _defs_for_entity(definitions, "contact")
     types_by_key = {d["key"]: str(d.get("type")) for d in defs}
     col_for = {tgt: col for col, tgt in mapping.items()}
@@ -383,7 +402,7 @@ def classify_rows(
             outcomes.append(
                 RowOutcome(
                     n,
-                    "skip",
+                    "fail" if dedupe == "error" else "skip",
                     data,
                     [err("ERR_DUPLICATE_PHONE", "primary_phone", data["primary_phone"])],
                 )
@@ -405,6 +424,40 @@ def fold_counts(outcomes: list[RowOutcome]) -> dict[str, int]:
     }
 
 
+def preview_validity(
+    rows: list[dict[str, str]],
+    mapping: dict[str, str],
+    definitions: list[dict[str, Any]],
+    dedupe: str = "skip",
+) -> dict[str, Any]:
+    """Per-row-validity preview (02_AppFlow §3 step 1): counts for every row,
+    but only the first PREVIEW_ERROR_SAMPLE invalid rows in the payload — the
+    full report stays with the async job. Same codes as run ImportRowErrors."""
+    if dedupe not in DEDUPE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
+    outcomes = classify_rows(rows, mapping, definitions, dedupe)
+    counts = fold_counts(outcomes)
+    invalid: list[dict[str, Any]] = [
+        {
+            "row_number": e["row_number"],
+            "column_name": e.get("column_name"),
+            "error_code": e["error_code"],
+            "raw_value": e.get("raw_value"),
+        }
+        for o in outcomes
+        if o.status != "import"
+        for e in o.errors
+    ]
+    return {
+        "total_rows": counts["total"],
+        "valid": counts["imported"],
+        "invalid": counts["skipped"] + counts["failed"],
+        "errors": invalid[:PREVIEW_ERROR_SAMPLE],
+        "errors_truncated": len(invalid) > PREVIEW_ERROR_SAMPLE,
+        "dedupe": dedupe,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Template + export CSV (P2.4/P2.5)
 # ---------------------------------------------------------------------------
@@ -412,6 +465,65 @@ def fold_counts(outcomes: list[RowOutcome]) -> dict[str, int]:
 
 def template_csv() -> str:
     return "﻿" + ",".join(TEMPLATE_HEADERS) + "\r\n"
+
+
+def template_xlsx() -> bytes:
+    """Minimal .xlsx template (02_AppFlow §3 "Download template", P2.4 ledger
+    says XLSX): a zip of five XML parts with inline-string cells — no xlsx
+    dependency exists in requirements (R-A12) and TRD §1 forbids adding one
+    for this. shortcut: single fixed sheet, header row only — upgrade when an
+    xlsx lib lands for upload parsing."""
+    sheet = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<sheetData><row r="1">'
+        + "".join(
+            f'<c r="{chr(65 + i)}1" t="inlineStr"><is><t>{h}</t></is></c>'
+            for i, h in enumerate(TEMPLATE_HEADERS)
+        )
+        + "</row></sheetData></worksheet>"
+    )
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    off_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ct_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+    main_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    sheet_type = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    parts = {
+        "[Content_Types].xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Types xmlns="{ct_ns}">'
+            '<Default Extension="rels" ContentType="application/vnd'
+            '.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/xl/workbook.xml" ContentType="{sheet_type}.sheet.main+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{sheet_type}'
+            '.worksheet+xml"/>'
+            "</Types>"
+        ),
+        "_rels/.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Relationships xmlns="{rel_ns}">'
+            f'<Relationship Id="rId1" Type="{off_ns}/officeDocument" Target="xl/workbook.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/workbook.xml": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<workbook xmlns="{main_ns}" xmlns:r="{off_ns}">'
+            '<sheets><sheet name="template" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        ),
+        "xl/_rels/workbook.xml.rels": (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            f'<Relationships xmlns="{rel_ns}">'
+            f'<Relationship Id="rId1" Type="{off_ns}/worksheet" Target="worksheets/sheet1.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/worksheets/sheet1.xml": sheet,
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(name, xml)
+    return buf.getvalue()
 
 
 def export_csv(contacts: list[dict[str, Any]]) -> str:
@@ -936,6 +1048,7 @@ def dispatch_import(
     tenant_id: uuid.UUID,
     rows: list[dict[str, str]],
     mapping: dict[str, str],
+    dedupe: str = "skip",
 ) -> None:
     # rows ride the broker until the files/MinIO flow lands (P2.13, ruling R-A1);
     # queued to fire AFTER commit — before-commit dispatch loses jobs to
@@ -943,7 +1056,7 @@ def dispatch_import(
     schedule_dispatch(
         session,
         run_import_task,
-        {"args": [str(job_id), str(tenant_id), rows, mapping]},
+        {"args": [str(job_id), str(tenant_id), rows, mapping, dedupe]},
     )
 
 
@@ -955,6 +1068,7 @@ async def create_import(
     content: str,
     entity: str,
     mapping: dict[str, str] | None,
+    dedupe: str = "skip",
 ) -> dict[str, Any]:
     if entity != "contact":
         raise ApiError("ERR_VALIDATION", "only contact imports exist in v1", 400)
@@ -967,6 +1081,7 @@ async def create_import(
     stored: dict[str, Any] = {"columns": columns}
     if resolved is not None:
         stored["map"] = resolved
+        stored["dedupe"] = dedupe
     else:
         stored["rows"] = rows  # mapping phase will dispatch these (R-A1)
     job = ImportJob(
@@ -980,7 +1095,7 @@ async def create_import(
     session.add(job)
     await session.flush()
     if resolved is not None:
-        dispatch_import(session, job.id, tenant_id, rows, resolved)
+        dispatch_import(session, job.id, tenant_id, rows, resolved, dedupe)
     return {
         "job_id": str(job.id),
         "status": job.status,
@@ -988,16 +1103,22 @@ async def create_import(
         "columns": columns,
         "suggested_mapping": suggested,
         "preview": rows[:5],
+        # 02_AppFlow §3 step 1: preview carries per-row validity — evaluated
+        # against the client mapping, else the auto-guess (always editable
+        # downstream via POST /imports/{id}/preview)
+        "validity": preview_validity(rows, resolved or suggested, defs, dedupe),
     }
 
 
-async def apply_import_mapping(
+async def preview_import(
     session: AsyncSession,
     tenant_id: uuid.UUID,
-    user_id: uuid.UUID,
     job_id: uuid.UUID,
     mapping: dict[str, str],
+    dedupe: str = "skip",
 ) -> dict[str, Any]:
+    """Validity preview for an edited mapping (02_AppFlow §3 step 1): no state
+    change, no dispatch — the run still happens at mapping-apply."""
     repo = TenantRepository(session, tenant_id)
     job = await _scoped_one(session, repo, ImportJob, job_id, message="import job not found")
     if job.status != "mapping":
@@ -1009,10 +1130,34 @@ async def apply_import_mapping(
         raise ApiError("ERR_IMPORT_STATE", "row payloads missing — re-upload the file", 409)
     defs = await _field_defs(session, tenant_id, "contact")
     resolved = resolve_mapping(columns, mapping, defs, "contact")
-    job.mapping = {"columns": columns, "map": resolved}  # drop the row payloads
+    return preview_validity(rows, resolved, defs, dedupe)
+
+
+async def apply_import_mapping(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    job_id: uuid.UUID,
+    mapping: dict[str, str],
+    dedupe: str = "skip",
+) -> dict[str, Any]:
+    repo = TenantRepository(session, tenant_id)
+    job = await _scoped_one(session, repo, ImportJob, job_id, message="import job not found")
+    if job.status != "mapping":
+        raise ApiError("ERR_IMPORT_STATE", "job is not awaiting a mapping", 409)
+    if dedupe not in DEDUPE_POLICIES:
+        raise ApiError("ERR_VALIDATION", "dedupe must be 'skip' or 'error'", 400)
+    stored = dict(job.mapping or {})
+    columns = list(stored.get("columns") or [])
+    rows = list(stored.get("rows") or [])
+    if not rows:
+        raise ApiError("ERR_IMPORT_STATE", "row payloads missing — re-upload the file", 409)
+    defs = await _field_defs(session, tenant_id, "contact")
+    resolved = resolve_mapping(columns, mapping, defs, "contact")
+    job.mapping = {"columns": columns, "map": resolved, "dedupe": dedupe}  # drop row payloads
     job.status = "pending"
     await session.flush()
-    dispatch_import(session, job.id, tenant_id, rows, resolved)
+    dispatch_import(session, job.id, tenant_id, rows, resolved, dedupe)
     return _job_dict(job)
 
 
@@ -1073,6 +1218,7 @@ def run_import(
     rows: list[dict[str, str]],
     mapping: dict[str, str],
     created_by: uuid.UUID | None = None,
+    dedupe: str = "skip",
 ) -> None:
     """Worker body: classify → insert per row (savepoint per row so one bad
     row never kills the batch) → write row errors → fold counts → done."""
@@ -1094,7 +1240,7 @@ def run_import(
             )
         ).scalars().all()
     ]
-    outcomes = classify_rows(rows, mapping, defs)
+    outcomes = classify_rows(rows, mapping, defs, dedupe)
     counts = fold_counts(outcomes)
     company_cache: dict[str, uuid.UUID] = {}
     error_rows: list[ImportRowError] = []
@@ -1188,12 +1334,16 @@ from app.tasks.celery_app import celery_app  # noqa: E402
 
 @celery_app.task(name="contacts.run_import")  # type: ignore[misc]
 def run_import_task(
-    job_id: str, tenant_id: str, rows: list[dict[str, str]], mapping: dict[str, str]
+    job_id: str,
+    tenant_id: str,
+    rows: list[dict[str, str]],
+    mapping: dict[str, str],
+    dedupe: str = "skip",
 ) -> None:
     tid = uuid.UUID(tenant_id)
     run_in_tenant(
         tid,
-        lambda session: run_import(session, tid, uuid.UUID(job_id), rows, mapping),
+        lambda session: run_import(session, tid, uuid.UUID(job_id), rows, mapping, dedupe=dedupe),
     )
 
 

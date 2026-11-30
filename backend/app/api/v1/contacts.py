@@ -6,7 +6,7 @@ Mounted in app.main (wave A1).
 
 import json
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -93,6 +93,9 @@ class CustomFieldPatch(BaseModel):
 
 class MappingIn(BaseModel):
     mapping: dict[str, str]
+    # 02_AppFlow §3 step 1 "dedupe choices (skip/merge)": skip is the default;
+    # error fails duplicate rows (merge semantics are doc-undefined — BLOCKED)
+    dedupe: Literal["skip", "error"] = "skip"
 
 
 # ---------------------------------------------------------------------------
@@ -307,9 +310,21 @@ async def delete_custom_field(
 
 
 @router.get("/imports/template")
-async def import_template(claims: Claims) -> Response:
+async def import_template(claims: Claims, fmt: Literal["xlsx", "csv"] = "xlsx") -> Response:
+    # 02_AppFlow §3 "Download template → upload .xlsx/.csv"; the P2.4 ledger
+    # names XLSX — default xlsx, csv kept for the doc's .csv path
     _gate(claims, "contacts.read")
-    return Response(content=contacts_service.template_csv(), media_type="text/csv")
+    if fmt == "csv":
+        return Response(
+            content=contacts_service.template_csv(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="contacts-template.csv"'},
+        )
+    return Response(
+        content=contacts_service.template_xlsx(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="contacts-template.xlsx"'},
+    )
 
 
 @router.post("/imports")
@@ -319,6 +334,7 @@ async def create_import(
     session: Session,
     entity: str = "contact",
     mapping: str | None = None,
+    dedupe: Literal["skip", "error"] = "skip",
 ) -> dict[str, Any]:
     # CSV arrives as the raw request body: multipart (python-multipart) and
     # XLSX (openpyxl) would add dependencies, which Phase 2 forbids — both are
@@ -333,7 +349,21 @@ async def create_import(
             raise ApiError("ERR_IMPORT_MAPPING_INVALID", "mapping must be JSON", 400) from exc
     return ok(
         await contacts_service.create_import(
-            session, claims.tid, claims.sub, "upload.csv", content, entity, mapping_dict
+            session, claims.tid, claims.sub, "upload.csv", content, entity, mapping_dict, dedupe
+        )
+    )
+
+
+@router.post("/imports/{job_id}/preview")
+async def preview_import(
+    job_id: uuid.UUID, body: MappingIn, claims: Claims, session: Session
+) -> dict[str, Any]:
+    # 02_AppFlow §3 step 1: preview table with per-row validity for the
+    # (edited) mapping — no state change, run still happens at mapping-apply
+    _gate(claims, "contacts.write")
+    return ok(
+        await contacts_service.preview_import(
+            session, claims.tid, job_id, body.mapping, body.dedupe
         )
     )
 
@@ -345,7 +375,7 @@ async def apply_import_mapping(
     _gate(claims, "contacts.write")
     return ok(
         await contacts_service.apply_import_mapping(
-            session, claims.tid, claims.sub, job_id, body.mapping
+            session, claims.tid, claims.sub, job_id, body.mapping, body.dedupe
         )
     )
 
