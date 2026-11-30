@@ -46,8 +46,8 @@ def test_saved_views_migration_spec():
     assert "ix_saved_views_tenant_user_entity" in src
 
 
-def test_migration_chain_has_single_head_0015():
-    """0015 is the head — pins the chain so the next wave re-pins explicitly."""
+def test_migration_chain_has_single_head_0016():
+    """0016 is the head — pins the chain so the next wave re-pins explicitly."""
     versions = Path(__file__).parents[1] / "alembic" / "versions"
     revs: dict[str, str] = {}
     all_downs: set[str] = set()
@@ -67,7 +67,7 @@ def test_migration_chain_has_single_head_0015():
     assert revs, "no migrations found"
     children = {d for d in all_downs if d}
     heads = sorted(set(revs) - children)
-    assert heads == ["0015"], f"expected single head 0015, got {heads}"
+    assert heads == ["0016"], f"expected single head 0016, got {heads}"
 
 
 def test_saved_views_model_spec():

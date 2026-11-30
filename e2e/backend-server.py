@@ -2,7 +2,8 @@
 
 backend/ is contract-frozen, so this wrapper lives in e2e/ and does three
 infra-only things: (1) loads backend/.env (DB URL + JWT_SECRET) into the
-environment, (2) runs uvicorn with cwd=backend, (3) adds root INFO logging —
+environment — the app therefore runs under the normal bikri_app (NOBYPASSRLS)
+role, (2) runs uvicorn with cwd=backend, (3) adds root INFO logging —
 without it the DevConsoleSmsProvider OTP line ("SMS to <target>: <code>",
 logger bikri.sms) never reaches a handler and the Playwright spec could not
 read the code from the captured output. There is no dev OTP echo in the API.
@@ -29,16 +30,6 @@ for line in (BACKEND_DIR / ".env").read_text(encoding="utf-8").splitlines():
     if line and not line.startswith("#") and "=" in line:
         key, _, value = line.partition("=")
         os.environ.setdefault(key.strip(), value.strip())
-
-# LOCAL E2E WORKAROUND (disclosed in the P3.5 report): on a real boot the
-# auth endpoints FAIL under the RLS-scoped app role — signup's first
-# user_memberships insert (and every _default_membership SELECT) happens in a
-# transaction with no app.tenant_id GUC, so RLS blocks it (ERR_CONFLICT 409 /
-# ERR_NO_WORKSPACE 403). backend/ is frozen, so until that backend fix lands
-# the e2e boots the API with the migration-admin role (superuser => RLS
-# bypassed). Local-only; CI/prod config is untouched.
-if os.environ.get("APP_DATABASE_URL"):
-    os.environ["APP_DATABASE_URL"] = os.environ["DATABASE_URL"]
 
 # A script's sys.path[0] is the script dir, so "app.main" needs the backend dir.
 sys.path.insert(0, str(BACKEND_DIR))

@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -21,6 +21,7 @@ from app.core.security import (
     new_refresh_token,
 )
 from app.core.stores import get_ttl_store
+from app.core.tenant import tenant_guc_sql
 from app.integrations.sms import get_sms_provider
 from app.models import OtpCode, RefreshToken, User, UserMembership, Workspace
 from app.services import audit_service
@@ -76,6 +77,11 @@ async def _signup(
     )
     session.add(ws)
     await session.flush()
+    # the workspace id is a server-created value (hard rule 1: tenant context
+    # never from client input) — setting the GUC here lets the owner
+    # membership INSERT pass user_memberships' FORCE RLS WITH CHECK; without
+    # it a real boot has no app.tenant_id pre-auth and the insert 42501s
+    await session.execute(text(tenant_guc_sql(ws.id)))
     session.add(
         UserMembership(
             tenant_id=ws.id, user_id=user.id, role="owner", joined_at=_now()
@@ -88,16 +94,15 @@ async def _signup(
 async def _default_membership(
     session: AsyncSession, user_id: uuid.UUID
 ) -> tuple[uuid.UUID | None, str | None]:
+    # cross-tenant membership lookup (auth only — business reads never call
+    # this): the SECURITY DEFINER fn (0016) returns the user's memberships
+    # without any app.tenant_id, which a bare auth transaction has no claim
+    # to set pre-auth (0016 docstring = the safety argument)
     res = await session.execute(
-        select(UserMembership)
-        .where(
-            UserMembership.user_id == user_id,
-            UserMembership.deactivated_at.is_(None),
-        )
-        .order_by(UserMembership.joined_at.asc().nullsfirst())
-        .limit(1)
+        text("select tenant_id, role from auth_memberships_for_user(:uid)"),
+        {"uid": user_id},
     )
-    m = res.scalar_one_or_none()
+    m = res.first()
     if m is None:
         return None, None
     return m.tenant_id, m.role
@@ -239,14 +244,16 @@ async def rotate_refresh(session: AsyncSession, raw_presented: str) -> dict[str,
 async def switch_workspace(
     session: AsyncSession, user_id: uuid.UUID, workspace_id: uuid.UUID
 ) -> dict[str, Any]:
+    # definer fn like _default_membership: switching workspaces is by
+    # definition cross-tenant (the caller is leaving the JWT tid behind)
     res = await session.execute(
-        select(UserMembership).where(
-            UserMembership.user_id == user_id,
-            UserMembership.tenant_id == workspace_id,
-            UserMembership.deactivated_at.is_(None),
-        )
+        text(
+            "select tenant_id, role from auth_memberships_for_user(:uid) "
+            "where tenant_id = :tid"
+        ),
+        {"uid": user_id, "tid": workspace_id},
     )
-    m = res.scalar_one_or_none()
+    m = res.first()
     if m is None:
         raise ApiError("ERR_FORBIDDEN", "not a member of this workspace", 403)
     return {
