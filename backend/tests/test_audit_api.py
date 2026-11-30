@@ -145,3 +145,84 @@ def test_pagination_cursor_roundtrip(api_env, pg_engines, _reset_overrides):  # 
     d2 = r2.json()["data"]
     assert [i["action"] for i in d2["items"]] == ["e0"]
     assert d2["next_cursor"] is None
+
+
+# ---------------------------------------------------------------------------
+# Wave A1: since/until created_at filters (P3.14 audit view, inclusive)
+# ---------------------------------------------------------------------------
+
+
+def _seed_three_events(pg_engines):  # noqa: F811
+    admin, _app = pg_engines
+    with admin.begin() as conn:
+        conn.execute(text("DELETE FROM audit_logs"))
+        conn.execute(
+            text(
+                "INSERT INTO workspaces (id, name) VALUES (:a, 'A') "
+                "ON CONFLICT (id) DO NOTHING"
+            ),
+            {"a": TENANT_A},
+        )
+        for i in range(3):
+            conn.execute(
+                text(
+                    "INSERT INTO audit_logs (id, tenant_id, action, created_at) "
+                    "VALUES (gen_random_uuid(), :a, :act, :ts)"
+                ),
+                {"a": TENANT_A, "act": f"e{i}", "ts": f"2026-11-29 {10 + i}:00:00+00"},
+            )
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"since": "2026-11-29T11:00:00Z"}, ["e2", "e1"]),  # inclusive lower bound
+        ({"until": "2026-11-29T11:00:00Z"}, ["e1", "e0"]),  # inclusive upper bound
+        (
+            {"since": "2026-11-29T10:30:00Z", "until": "2026-11-29T11:30:00Z"},
+            ["e1"],
+        ),
+        ({"since": "2026-11-29T12:00:00Z"}, ["e2"]),
+        ({"until": "2026-11-29T09:00:00Z"}, []),
+        ({}, ["e2", "e1", "e0"]),  # no filters = unchanged behaviour
+    ],
+)
+def test_since_until_filters(
+    api_env, pg_engines, _reset_overrides, params, expected  # noqa: F811
+):
+    _seed_three_events(pg_engines)
+    resp = _client_for("owner").get("/api/v1/audit", params=params)
+    assert resp.status_code == 200
+    actions = [i["action"] for i in resp.json()["data"]["items"]]
+    assert actions == expected  # newest first, keyset order untouched
+
+
+def test_since_composes_with_action_filter_and_paging(
+    api_env, pg_engines, _reset_overrides  # noqa: F811
+):
+    admin, _app = pg_engines
+    with admin.begin() as conn:
+        conn.execute(text("DELETE FROM audit_logs"))
+        conn.execute(
+            text(
+                "INSERT INTO workspaces (id, name) VALUES (:a, 'A') "
+                "ON CONFLICT (id) DO NOTHING"
+            ),
+            {"a": TENANT_A},
+        )
+        for i in range(3):
+            conn.execute(
+                text(
+                    "INSERT INTO audit_logs (id, tenant_id, action, created_at) "
+                    "VALUES (gen_random_uuid(), :a, :act, :ts)"
+                ),
+                {"a": TENANT_A, "act": "same", "ts": f"2026-11-29 {10 + i}:00:00+00"},
+            )
+    resp = _client_for("owner").get(
+        "/api/v1/audit",
+        params={"action": "same", "since": "2026-11-29T10:00:00Z", "limit": 2},
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert len(data["items"]) == 2
+    assert data["next_cursor"] is not None  # keyset pagination intact

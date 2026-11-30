@@ -81,3 +81,30 @@ def test_deactivate_as_admin_returns_envelope(owner_client):
         "ok": True,
         "data": {"membership_id": str(mid), "deactivated": True},
     }
+
+
+def test_list_members_role_gate(monkeypatch):
+    """Wave A1: GET /members is owner/admin (FR-901 members.invite set)."""
+    from app.api.v1 import members as members_mod
+
+    async def fake_list(session, tid):
+        return {"items": [{"membership_id": "m1", "role": "owner"}]}
+
+    monkeypatch.setattr(members_mod.members_service, "list_members", fake_list)
+    try:
+        for role, expected in (
+            ("owner", 200),
+            ("admin", 200),
+            ("member", 403),
+            ("viewer", 403),
+        ):
+            client = _client_for(role)
+            resp = client.get("/api/v1/members")
+            assert resp.status_code == expected, role
+            if expected == 200:
+                assert resp.json() == {
+                    "ok": True,
+                    "data": {"items": [{"membership_id": "m1", "role": "owner"}]},
+                }
+    finally:
+        app.dependency_overrides.pop(get_claims)

@@ -2,7 +2,7 @@
 python-multipart, forbidden), presigned download URLs ≤15 min.
 
 Tenant comes only from the JWT tid via tenant_session; uploader_id from the
-JWT sub. Not wired into app.main — the controller mounts it."""
+JWT sub. Mounted in app.main (wave A1)."""
 
 import uuid
 from typing import Annotated, Any, Literal

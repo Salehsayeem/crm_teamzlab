@@ -1,7 +1,7 @@
 """Dashboard endpoint (FR-801/802) — the Home payload: 4 KPIs + one funnel,
 each aggregate a single statement (04_TRD §5). Tenant comes only from the
 JWT tid via tenant_session; gate per FR-901 matrix (deals.read → viewer+).
-Not wired into app.main — the controller mounts it (wave-1 pattern)."""
+Mounted in app.main (wave A1)."""
 
 import uuid
 from datetime import datetime, timezone

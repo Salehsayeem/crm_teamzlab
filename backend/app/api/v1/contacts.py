@@ -1,7 +1,7 @@
 """Contacts domain endpoints (FR-201/202/203/204/206) — gated by the FR-901
 permission matrix, tenant-scoped via tenant_session + TenantRepository.
 
-Not wired into main.py by design: the controller mounts this router.
+Mounted in app.main (wave A1).
 """
 
 import json

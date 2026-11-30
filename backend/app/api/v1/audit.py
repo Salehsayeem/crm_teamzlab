@@ -1,5 +1,6 @@
 """Audit query API (P2.15) — audit.read is owner-only (FR-901 matrix)."""
 
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -20,11 +21,19 @@ async def list_audit_events(
     limit: int | None = None,
     cursor: str | None = None,
     action: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
 ) -> dict[str, Any]:
     if not allowed(claims.role, "audit.read"):
         raise ApiError("ERR_FORBIDDEN", "audit log is owner-only", 403)
     return ok(
         await audit_service.list_events(
-            session, claims.tid, limit=limit, cursor=cursor, action=action
+            session,
+            claims.tid,
+            limit=limit,
+            cursor=cursor,
+            action=action,
+            since=since,
+            until=until,
         )
     )

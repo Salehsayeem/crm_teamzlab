@@ -47,6 +47,30 @@ async def _active_member_count(session: AsyncSession, tenant_id: uuid.UUID) -> i
     return int(res.scalar_one())
 
 
+async def list_members(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+    """Settings members table (FR-905, P3.14): every membership in the tenant
+    with role + active/deactivated status and the user's contact handle."""
+    res = await session.execute(
+        select(UserMembership, User)
+        .join(User, User.id == UserMembership.user_id)
+        .where(UserMembership.tenant_id == tenant_id)
+        .order_by(UserMembership.created_at.asc(), UserMembership.id.asc())
+    )
+    items = [
+        {
+            "membership_id": str(m.id),
+            "user_id": str(u.id),
+            "phone": u.phone,
+            "email": u.email,
+            "role": m.role,
+            "status": "deactivated" if m.deactivated_at is not None else "active",
+            "joined_at": m.joined_at.isoformat() if m.joined_at else None,
+        }
+        for m, u in res.all()
+    ]
+    return {"items": items}
+
+
 async def invite(
     session: AsyncSession, tenant_id: uuid.UUID, target: str, role: str
 ) -> dict[str, Any]:

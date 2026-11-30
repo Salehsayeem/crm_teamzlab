@@ -17,7 +17,6 @@ from app.core.tenant import TenantClaims
 
 def _make_app(role: str | None = "member") -> tuple[TestClient, TenantClaims | None]:
     from app.api.v1 import push as push_api
-    from app.core import tenant as tenant_mod
 
     app = FastAPI()
     install_exception_handlers(app)
@@ -32,12 +31,13 @@ def _make_app(role: str | None = "member") -> tuple[TestClient, TenantClaims | N
         async def fake_session() -> AsyncIterator[None]:
             yield None
 
-        # runtime attribute lookup, not collection-time imports: the deals
-        # DB fixture importlib.reloads app.core.tenant mid-suite, which
-        # rebinds get_claims/tenant_session — overriding a stale object
-        # would leave the real dependency running (R-J11)
-        app.dependency_overrides[tenant_mod.get_claims] = fake_claims
-        app.dependency_overrides[tenant_mod.tenant_session] = fake_session
+        # key the override on the dependency object the ROUTER captured:
+        # app.main (collection-time import) and the deals DB fixture's
+        # importlib.reload(app.core.tenant) can both rebind the tenant module
+        # mid-suite — overriding tenant_mod.get_claims by name would miss the
+        # object the routes actually hold (R-J11)
+        app.dependency_overrides[push_api.get_claims] = fake_claims
+        app.dependency_overrides[push_api.tenant_session] = fake_session
     return TestClient(app), claims
 
 
@@ -162,3 +162,46 @@ def test_unknown_route_404_envelope():
     resp = client.post("/api/v1/push/unknown", json=SUB_BODY)
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "ERR_HTTP"
+
+
+# ---------------------------------------------------------------------------
+# Wave A1: VAPID public key (P3.16) — public by definition, auth required
+# ---------------------------------------------------------------------------
+
+
+def test_public_key_serves_settings_value(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.api.v1 import push as push_api
+
+    monkeypatch.setattr(
+        push_api,
+        "get_settings",
+        lambda: SimpleNamespace(push_vapid_public_key="vapid-pub-test"),
+    )
+    client, _claims = _make_app("viewer")  # any role — device registration context
+    resp = client.get("/api/v1/push/public-key")
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True, "data": {"public_key": "vapid-pub-test"}}
+
+
+def test_public_key_never_serves_private_key(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.api.v1 import push as push_api
+
+    monkeypatch.setattr(
+        push_api,
+        "get_settings",
+        lambda: SimpleNamespace(push_vapid_public_key="pub", push_vapid_private_key="secret"),
+    )
+    client, _claims = _make_app("member")
+    body = client.get("/api/v1/push/public-key").text
+    assert "secret" not in body
+
+
+def test_public_key_requires_auth():
+    client, _claims = _make_app(None)
+    resp = client.get("/api/v1/push/public-key")
+    assert resp.status_code == 401
+    assert resp.json()["error"]["code"] == "ERR_UNAUTHORIZED"

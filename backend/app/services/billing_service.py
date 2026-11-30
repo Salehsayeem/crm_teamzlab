@@ -29,6 +29,7 @@ from app.db.session import SessionLocal
 from app.models.billing import Invoice, Subscription
 from app.models.workspace import UserMembership
 from app.services.dues_service import as_money
+from app.services.limits_service import LIMITS
 from app.services.payment_providers import (
     PaymentProvider,
     ProviderEvent,
@@ -71,6 +72,21 @@ def price_for(plan: str) -> Decimal:
     if price is None:
         raise ApiError("ERR_VALIDATION", "unknown plan", 400)
     return price
+
+
+def plan_catalog() -> list[dict[str, Any]]:
+    """Static pricing catalog (P3.15 /pricing): served straight from the
+    plan config — price = monthly per-seat BDT (free = 0), limits from
+    limits_service.LIMITS (None = unlimited → JSON null)."""
+    return [
+        {
+            "id": plan_id,
+            "name": plan_id,
+            "price": as_money(PLANS.get(plan_id, Decimal("0.00"))),
+            "limits": LIMITS.get(plan_id, LIMITS["free"]),
+        }
+        for plan_id in ("free", *PLANS)
+    ]
 
 
 def invoice_amount(plan: str, seats: int) -> Decimal:

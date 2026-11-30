@@ -1,7 +1,6 @@
 """Meta webhook endpoints (FR-501) — NO auth dependency: the X-Hub-Signature-
 256 check IS the auth and runs BEFORE any body parsing (04_TRD §3). Rate
-limiting intentionally skipped — traffic is Meta's infrastructure. Not wired
-into app.main — the controller mounts it."""
+limiting intentionally skipped — traffic is Meta's infrastructure. Mounted in app.main (wave A1)."""
 
 import hmac
 import json

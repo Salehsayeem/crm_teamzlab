@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.responses import ApiError, ok
-from app.core.tenant import TenantClaims, get_claims
+from app.core.tenant import TenantClaims, get_claims, tenant_session
 from app.db.session import SessionLocal
 from app.services import members_service
 
@@ -57,6 +57,18 @@ async def join(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, Any]:
     data = await members_service.join(session, body.token)
+    return ok(data)
+
+
+@router.get("")
+async def list_members(
+    claims: Annotated[TenantClaims, Depends(get_claims)],
+    session: Annotated[AsyncSession, Depends(tenant_session)],
+) -> dict[str, Any]:
+    # members.invite = owner/admin in the FR-901 matrix — the table these
+    # roles manage; member/viewer get 403
+    _require_role(claims, {"owner", "admin"})
+    data = await members_service.list_members(session, claims.tid)
     return ok(data)
 
 

@@ -1,7 +1,7 @@
 """Billing endpoints (FR-903, P2.16) — Owner-only (FR-901: billing.manage is
 in the owner set only), tenant from the JWT tid; the webhook route is
-signature-gated and takes no JWT (04_TRD §4.4). Not wired into app.main —
-the controller mounts it."""
+signature-gated and takes no JWT (04_TRD §4.4). Mounted in app.main
+(wave A1)."""
 
 import uuid
 from typing import Annotated, Any, Literal
@@ -14,7 +14,7 @@ from app.core.permissions import allowed
 from app.core.responses import ApiError, ok
 from app.core.tenant import TenantClaims, get_claims, tenant_session
 from app.db.repository import TenantRepository
-from app.services import billing_service
+from app.services import billing_service, limits_service
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -105,3 +105,22 @@ async def receive_webhook(
             raw, request.headers.get("Stripe-Signature")
         )
     )
+
+
+@router.get("/plans")
+async def list_plans(
+    claims: Annotated[TenantClaims, Depends(get_claims)],
+) -> dict[str, Any]:
+    """Static pricing catalog (wave-A1 controller ruling): ids/limits/prices
+    from the plan config — authenticated, no role gate, no secrets."""
+    return ok(billing_service.plan_catalog())
+
+
+@router.get("/subscription")
+async def get_subscription(
+    claims: Annotated[TenantClaims, Depends(get_claims)],
+    session: Annotated[AsyncSession, Depends(tenant_session)],
+) -> dict[str, Any]:
+    """Current (trial-aware) plan + usage vs caps (FR-903/904, P3.15)."""
+    _gate(claims)  # billing.manage — owner-only per FR-901
+    return ok(await limits_service.usage(session, claims.tid))

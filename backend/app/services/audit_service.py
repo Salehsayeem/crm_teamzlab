@@ -140,15 +140,22 @@ async def list_events(
     limit: int | None = None,
     cursor: str | None = None,
     action: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
 ) -> dict[str, Any]:
     """Newest-first keyset page on (created_at desc, id desc) — rides the
     (tenant_id, created_at desc) index. The caller supplies the tenant GUC
     (tenant_session); the WHERE tenant_id keeps app-level filtering in sync
-    with RLS (05_Schema §3)."""
+    with RLS (05_Schema §3). since/until are inclusive created_at bounds
+    (wave-A1 controller ruling for the P3.14 audit view)."""
     tid = uuid.UUID(str(tenant_id))
     stmt: Select[Any] = select(AuditLog).where(AuditLog.tenant_id == tid)
     if action:
         stmt = stmt.where(AuditLog.action == action)
+    if since is not None:
+        stmt = stmt.where(AuditLog.created_at >= since)
+    if until is not None:
+        stmt = stmt.where(AuditLog.created_at <= until)
     stmt = stmt.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
     n = page_limit(limit)
     if cursor:

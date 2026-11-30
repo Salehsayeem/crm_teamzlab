@@ -51,7 +51,7 @@ def files_api(migrated_db, pg_engines):  # noqa: F811
         )
 
     from app.core.responses import install_exception_handlers
-    from app.core.tenant import TenantClaims, get_claims
+    from app.core.tenant import TenantClaims
     from app.services import files_service
 
     state: dict[str, object] = {"claims": (OWNER, TENANT_A, "owner")}
@@ -62,12 +62,15 @@ def files_api(migrated_db, pg_engines):  # noqa: F811
 
     mem = files_service.InMemoryStorage(bucket="t")
 
-    from app.api.v1.files import router
+    # override the dependency object the ROUTER captured (R-J11): app.main
+    # may have imported this router before the deals fixture reloaded
+    # app.core.tenant, so tenant_mod.get_claims can be a different object
+    from app.api.v1 import files as files_mod
 
     app = FastAPI()
     install_exception_handlers(app)
-    app.include_router(router, prefix="/api/v1")
-    app.dependency_overrides[get_claims] = fake_claims
+    app.include_router(files_mod.router, prefix="/api/v1")
+    app.dependency_overrides[files_mod.get_claims] = fake_claims
     app.dependency_overrides[files_service.get_storage] = lambda: mem
     with TestClient(app) as client:
         client.headers["Authorization"] = "Bearer fake"  # satisfy get_claims contract shape

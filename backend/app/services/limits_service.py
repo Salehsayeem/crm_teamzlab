@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.responses import ApiError
 from app.core.stores import get_ttl_store
 from app.db.repository import TenantRepository
-from app.models import Contact, Pipeline, Workspace
+from app.models import Contact, Pipeline, UserMembership, Workspace
 from app.models.billing import Subscription
 
 CACHE_TTL = 60  # seconds — cap decisions may lag reality by this much (R-E7)
@@ -114,3 +114,54 @@ async def enforce_limit(session: AsyncSession, tenant_id: uuid.UUID, resource: s
     count = await cached_count(f"limits:{tenant_id}:{resource}:{plan}", fetch)
     if count >= limit:
         raise ApiError(_LIMIT_ERRORS[resource], _LIMIT_MESSAGES[resource], 403)
+
+
+async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+    """Current (trial-aware) plan + live counts vs caps — GET
+    /billing/subscription (P3.15). Counts ride the same 60s TTL cache as
+    enforce_limit (same keys). Limits are None when unlimited."""
+    res = await session.execute(select(Workspace).where(Workspace.id == tenant_id))
+    ws = res.scalar_one_or_none()
+    if ws is None:
+        raise ApiError("ERR_NOT_FOUND", "workspace not found", 404)
+    # billing seam (P2.16, R-B1): a paid subscription beats the trial clock
+    plan = (await subscription_plan(session, tenant_id)) or effective_plan(
+        ws.plan, ws.trial_ends_at
+    )
+    repo = TenantRepository(session, tenant_id)
+    counts: dict[str, int] = {}
+    for resource, model in _MODELS.items():
+        stmt = repo.tenant_filter(model, select(func.count()).select_from(model)).where(
+            _LIVE[resource]
+        )
+
+        async def fetch(stmt: Any = stmt) -> int:
+            row = await session.execute(stmt)
+            return int(row.scalar_one())
+
+        counts[resource] = await cached_count(
+            f"limits:{tenant_id}:{resource}:{plan}", fetch
+        )
+    seats_row = await session.execute(
+        select(func.count())
+        .select_from(UserMembership)
+        .where(
+            UserMembership.tenant_id == tenant_id,
+            UserMembership.deactivated_at.is_(None),
+        )
+    )
+    counts["seats"] = int(seats_row.scalar_one())
+    return {
+        "plan": plan,
+        "trial_active": trial_active(ws.trial_ends_at),
+        "trial_ends_at": ws.trial_ends_at.isoformat() if ws.trial_ends_at else None,
+        "usage": {
+            # seats cap comes from LIMITS["users"] (same table the invite gate reads)
+            key: {"used": counts[key], "limit": limit_for(plan, limits_key)}
+            for key, limits_key in (
+                ("contacts", "contacts"),
+                ("pipelines", "pipelines"),
+                ("seats", "users"),
+            )
+        },
+    }
