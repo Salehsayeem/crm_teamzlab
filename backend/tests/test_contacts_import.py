@@ -335,6 +335,53 @@ def test_template_xlsx_zip_contract():
     assert "<sheetData>" in sheet
 
 
+def test_template_xlsx_round_trips_through_the_reader():
+    """The composition the fix-round ruling mandates: the exact bytes
+    template_xlsx() ships parse back through parse_import_file — all seven
+    headers AND an appended data cell round out through the producer's own
+    inlineStr encoding. Generation and reader must agree; if they ever
+    disagree this fails (do not weaken the asserts)."""
+    import io
+    import zipfile
+
+    from app.services.contacts_service import TEMPLATE_HEADERS, parse_import_file, template_xlsx
+
+    raw = template_xlsx()
+    assert raw[:2] == b"PK"  # PK magic routes the shipped bytes to the xlsx reader
+    columns, rows = parse_import_file(raw)
+    assert columns == TEMPLATE_HEADERS  # every header cell through inlineStr
+    assert rows == []  # template ships a header row only
+
+    # a data cell through the same producer encoding: reopen the shipped zip,
+    # append one inlineStr data row to the sheet, re-zip, parse again
+    src = zipfile.ZipFile(io.BytesIO(raw))
+    sheet = src.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    data_row = (
+        '<row r="2">'
+        '<c r="A2" t="inlineStr"><is><t>Round Trip</t></is></c>'
+        '<c r="B2" t="inlineStr"><is><t>+8801700000961</t></is></c>'
+        "</row>"
+    )
+    patched = sheet.replace("</sheetData>", data_row + "</sheetData>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in src.namelist():
+            z.writestr(name, patched if name == "xl/worksheets/sheet1.xml" else src.read(name))
+    columns2, rows2 = parse_import_file(buf.getvalue())
+    assert columns2 == TEMPLATE_HEADERS
+    assert rows2 == [
+        {
+            "name": "Round Trip",
+            "primary_phone": "+8801700000961",
+            "secondary_phone": "",
+            "email": "",
+            "company": "",
+            "tags": "",
+            "address": "",
+        }
+    ]
+
+
 def test_xlsx_round_trips_to_csv_parse():
     """xlsx upload parses to the SAME (columns, rows) as the equivalent CSV —
     the round-trip with the shipped template's format (controller fix item 2)."""
