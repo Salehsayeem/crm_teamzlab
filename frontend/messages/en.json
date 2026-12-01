@@ -106,5 +106,76 @@
         "ERR_HTTP": "Something went wrong. Try again."
       }
     }
+  },
+  "onboarding": {
+    "steps": {
+      "language": "Choose your language",
+      "business": "What kind of business do you run?",
+      "pipeline": "Your first pipeline",
+      "contacts": "Add your customers",
+      "invite": "Invite your team"
+    },
+    "stepCounter": "Step {current, number} of {total, number}",
+    "continue": "Continue",
+    "skip": "Skip for now",
+    "finish": "Finish setup",
+    "finishPending": "Finishing…",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "language": {
+      "teaser": "Bikri works in Bangla and English — pick the one your team thinks in. You can change it anytime from the header."
+    },
+    "business": {
+      "teaser": "Tells us how you sell so future setup fits you. Skipping changes nothing.",
+      "options": {
+        "realestate": "Real estate",
+        "coaching": "Coaching or education",
+        "import": "Import or trading",
+        "agency": "Agency or services"
+      }
+    },
+    "pipeline": {
+      "teaser": "We set up a starter pipeline with five stages so your deals have a home. You can rename everything later.",
+      "created": "\"{name}\" is ready with {count, number} stages."
+    },
+    "contacts": {
+      "teaser": "Your customers live here. Add five demo contacts to look around, or bring your real list in after setup.",
+      "demoCta": "Add {count, number} demo contacts",
+      "importCta": "I'll import my contacts",
+      "importDeferred": "Import opens from Contacts after setup.",
+      "running": "Adding demo contacts…",
+      "added": "Added",
+      "failed": "Failed",
+      "doneNote": "Demo contacts are real entries — you can edit or delete them anytime."
+    },
+    "invite": {
+      "teaser": "Bring in your first teammate now, or set up alone and invite later.",
+      "targetLabel": "Teammate's phone or email",
+      "targetHint": "01XXXXXXXXX or you@example.com",
+      "targetPlaceholder": "01712 345678",
+      "invalidTarget": "Enter a valid Bangladeshi phone (+8801XXXXXXXXX) or email.",
+      "submit": "Create join code",
+      "pending": "Creating…",
+      "successBody": "Join code created — share it with your teammate; they use it to join your workspace."
+    },
+    "denied": {
+      "title": "Setup is for the Owner",
+      "body": "Only the workspace Owner runs this wizard. Ask your Owner to finish setup — then the app opens for everyone."
+    },
+    "errors": {
+      "ERR_SERVER": "Something went wrong on our side. Try again.",
+      "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+      "ERR_HTTP": "Something went wrong. Try again.",
+      "ERR_FORBIDDEN": "This action needs the workspace Owner.",
+      "ERR_VALIDATION": "That value did not validate. Check it and try again.",
+      "ERR_DUPLICATE_PHONE": "A contact with this phone number already exists.",
+      "ERR_PHONE_INVALID": "That phone number is not valid.",
+      "ERR_CONTACT_LIMIT": "Contact limit reached for your plan.",
+      "ERR_PIPELINE_LIMIT": "Pipeline limit reached for your plan.",
+      "ERR_SEAT_LIMIT": "Seat limit reached for your plan — invite later.",
+      "ERR_ALREADY_MEMBER": "This person is already in your workspace.",
+      "ERR_NOT_FOUND": "Workspace not found.",
+      "ERR_CONFLICT": "Conflicting request — try again."
+    }
   }
 }

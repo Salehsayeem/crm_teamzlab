@@ -12,6 +12,8 @@ type SessionState = {
   /** Access token (JWT); the refresh token stays in an httpOnly cookie. */
   token: string | null;
   user: SessionUser | null;
+  /** Epoch ms of the first session on this browser — TTFF start (P3.6). */
+  startedAt: number | null;
   setSession: (session: { token: string; user: SessionUser }) => void;
   /** Rotate the access token after a successful silent refresh. */
   setToken: (token: string) => void;
@@ -27,7 +29,11 @@ export const createSessionStore = () =>
       (set) => ({
         token: null,
         user: null,
-        setSession: ({ token, user }) => set({ token, user }),
+        startedAt: null,
+        // Earliest wins: the signup moment anchors TTFF (P3.6) across
+        // re-login; clear() keeps it for the same reason.
+        setSession: ({ token, user }) =>
+          set((s) => ({ token, user, startedAt: s.startedAt ?? Date.now() })),
         setToken: (token) => set({ token }),
         clear: () => set({ token: null, user: null }),
       }),

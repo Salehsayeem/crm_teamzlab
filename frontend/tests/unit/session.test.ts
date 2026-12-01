@@ -75,3 +75,27 @@ describe("connectSession wiring (P3.5)", () => {
     expect(isAuthRoute("/loginx")).toBe(false);
   });
 });
+
+describe("startedAt stamping (P3.6 TTFF)", () => {
+  it("stamps on first setSession and keeps the earliest across re-login/logout", () => {
+    const store = createSessionStore();
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1_000);
+    store.getState().setSession({
+      token: "t1",
+      user: { userId: "u", workspaceId: "w", role: "owner" },
+    });
+    expect(store.getState().startedAt).toBe(1_000);
+    now.mockReturnValue(2_000);
+    store.getState().setSession({
+      token: "t2",
+      user: { userId: "u", workspaceId: "w", role: "owner" },
+    });
+    expect(store.getState().startedAt).toBe(1_000);
+    store.getState().clear();
+    expect(store.getState().token).toBeNull();
+    // Earliest-wins survives clear(): the signup moment anchors TTFF.
+    expect(store.getState().startedAt).toBe(1_000);
+    now.mockRestore();
+  });
+});

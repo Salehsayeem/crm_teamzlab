@@ -95,7 +95,10 @@ export default function OtpForm({
           role: result.data.role,
         },
       });
-      router.replace("/");
+      // 02_AppFlow §1: a fresh Owner lands in the onboarding wizard (the
+      // /onboarding guard bounces already-onboarded owners onward); everyone
+      // else goes to the default landing ("/" until the P3.7 shell).
+      router.replace(result.data.role === "owner" ? "/onboarding" : "/");
       return;
     }
     setFailure(result.code);

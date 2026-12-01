@@ -11,12 +11,15 @@ import { Press } from "@/components/motion";
 export default function SubmitButton({
   pending,
   label,
+  pendingLabel,
   type = "submit",
   onClick,
   disabled,
 }: {
   pending: boolean;
   label: string;
+  /** Loading-label override (default stays the auth "Signing in…" copy). */
+  pendingLabel?: string;
   type?: "submit" | "button";
   onClick?: () => void;
   disabled?: boolean;
@@ -34,7 +37,7 @@ export default function SubmitButton({
         <span className={pending ? undefined : "invisible"} aria-hidden="true">
           <span className="flex items-center gap-2">
             <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none" />
-            {t("loading")}
+            {pendingLabel ?? t("loading")}
           </span>
         </span>
       </span>
