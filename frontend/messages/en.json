@@ -177,5 +177,54 @@
       "ERR_NOT_FOUND": "Workspace not found.",
       "ERR_CONFLICT": "Conflicting request — try again."
     }
+  },
+  "shell": {
+    "nav": {
+      "primary": "Primary menu",
+      "work": "Daily work",
+      "manage": "Manage",
+      "today": "Today",
+      "pipeline": "Pipeline",
+      "contacts": "Contacts",
+      "inbox": "Inbox",
+      "dues": "Dues",
+      "reports": "Reports",
+      "settings": "Settings",
+      "more": "More"
+    },
+    "rail": {
+      "collapse": "Collapse menu",
+      "expand": "Expand menu"
+    },
+    "banner": {
+      "offline": "Offline"
+    },
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer",
+      "unknown": "Unknown role"
+    },
+    "header": {
+      "workspaceFallback": "Your workspace",
+      "planLabel": "Plan",
+      "trialEnds": "Trial ends {date}",
+      "workspaceError": "Couldn't load workspace info.",
+      "retry": "Retry",
+      "accountMenu": "Account menu",
+      "roleLabel": "Role",
+      "logout": "Log out",
+      "loggingOut": "Logging out…"
+    },
+    "denied": {
+      "title": "Permission needed",
+      "body": "The {role} role doesn't include this area. Ask your workspace Owner to grant access.",
+      "codeLabel": "Backend code"
+    },
+    "placeholder": {
+      "title": "{screen} is on the way",
+      "body": "This screen is still being built and ships in an upcoming update. Navigation and your workspace are ready today."
+    }
   }
 }

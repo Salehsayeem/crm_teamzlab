@@ -154,7 +154,7 @@ export default function OnboardingWizard() {
     // openapi.json; PRD 4 defines B1 as week-1 activation - tension flagged
     // in the report, not resolved here.
     computeTtffSeconds(startedAt, Date.now());
-    router.replace("/"); // done/skip routes to the app shell (lands P3.7)
+    router.replace("/app/today"); // done/skip routes into the P3.7 app shell
   }
 
   const setLanguageChoice = (lang: "bn" | "en") => {

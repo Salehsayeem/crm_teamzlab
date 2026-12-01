@@ -13,7 +13,7 @@ import { useDelayedShow } from "@/lib/use-delayed-show";
  * /onboarding gate (02_AppFlow §1/§2: auth; Owner only; once). Unauthenticated
  * → /login?next= preserved; non-Owner → §4 permission-denied panel; Owner →
  * GET /workspace, and owner_onboarded=true bounces to the default landing
- * ("/" until the P3.7 shell). Children mount only for an un-onboarded Owner.
+ * ("/app/today", the P3.7 shell). Children mount only for an un-onboarded Owner.
  */
 export default function OnboardingGuard({ children }: { children: ReactNode }) {
   const t = useTranslations("onboarding");
@@ -53,7 +53,7 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
         ownerOnboarded: result.data.owner_onboarded,
       });
       if (verdict === "shell") {
-        router.replace("/");
+        router.replace("/app/today");
         return;
       }
       setReady(true);

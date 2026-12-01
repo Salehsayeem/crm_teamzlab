@@ -69,3 +69,17 @@ export async function verifyOtp(input: {
     return { ok: false, code: "ERR_NETWORK" };
   }
 }
+
+/**
+ * POST /auth/logout-all — the contract's only logout surface: revokes the
+ * whole refresh family (every device), then the caller clears the local
+ * session. The 200 body is opaque in codegen; only ok/error-code matter.
+ */
+export async function logoutAll(): Promise<AuthResult<Record<string, never>>> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/auth/logout-all");
+    return decode(response, data, error);
+  } catch {
+    return { ok: false, code: "ERR_NETWORK" };
+  }
+}

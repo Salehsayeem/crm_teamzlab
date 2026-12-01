@@ -1,0 +1,99 @@
+import { NextIntlClientProvider } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import AppGuard, { loginRedirectPath } from "@/components/shell/app-guard";
+import OfflineBanner from "@/components/shell/offline-banner";
+import PermissionDenied from "@/components/shell/permission-denied";
+import en from "@/messages/en.json";
+import type { ReactElement } from "react";
+
+/**
+ * Node-env static renders. Two consequences pin the test design:
+ * 1. Effects never run — the redirect WIRING is proven by the e2e shell
+ *    spec; here we pin the render branches and the pure decision
+ *    (loginRedirectPath). The P3.6 disclosure pattern.
+ * 2. useSyncExternalStore's SERVER snapshot is the store's initial state, so
+ *    setState-seeding is invisible — the session module is mocked with a
+ *    mutable module-level session instead.
+ */
+const mockSession: {
+  token: string | null;
+  user: { userId: string; workspaceId: string; role: string } | null;
+} = { token: null, user: null };
+
+vi.mock("@/lib/session", () => ({
+  useSessionStore: (selector: (s: unknown) => unknown) => selector(mockSession),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
+  usePathname: () => "/app/today",
+}));
+
+function render(node: ReactElement): string {
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale="en" messages={en}>
+      {node}
+    </NextIntlClientProvider>,
+  );
+}
+
+function seedSession(token: string | null, role: string | null = "owner"): void {
+  mockSession.token = token;
+  mockSession.user =
+    token === null
+      ? null
+      : { userId: "u1", workspaceId: "w1", role: role ?? "owner" };
+}
+
+describe("PermissionDenied (02_AppFlow §4 shared 403 panel)", () => {
+  it("renders what's needed + who to ask + the backend ERR_ code", () => {
+    seedSession("test-token", "member");
+    const html = render(<PermissionDenied code="ERR_FORBIDDEN" />);
+    expect(html).toContain("Permission needed");
+    expect(html).toContain("Member");
+    expect(html).toContain("Ask your workspace Owner");
+    expect(html).toContain("ERR_FORBIDDEN");
+  });
+
+  it("degrades unknown roles to the fallback label", () => {
+    seedSession("test-token", "ghost");
+    const html = render(<PermissionDenied code="ERR_FORBIDDEN" />);
+    expect(html).toContain("Unknown role");
+  });
+});
+
+describe("OfflineBanner (presence-only; P3.16 owns queue states)", () => {
+  it("shows the §5 offline line while offline", () => {
+    const html = render(<OfflineBanner offline />);
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Offline");
+  });
+
+  it("renders nothing while online", () => {
+    expect(render(<OfflineBanner offline={false} />)).toBe("");
+  });
+});
+
+describe("AppGuard render branches (§1 /app/* auth gate)", () => {
+  it("renders nothing while unauthenticated (redirect in flight)", () => {
+    seedSession(null);
+    expect(renderToStaticMarkup(<AppGuard><p>secret</p></AppGuard>)).toBe("");
+  });
+
+  it("renders children for a live session", () => {
+    seedSession("test-token");
+    expect(renderToStaticMarkup(<AppGuard><p>content</p></AppGuard>)).toContain(
+      "content",
+    );
+  });
+});
+
+describe("loginRedirectPath (§1 ?next= preservation)", () => {
+  it("encodes the app route into the login URL", () => {
+    expect(loginRedirectPath("/app/today")).toBe("/login?next=%2Fapp%2Ftoday");
+    expect(loginRedirectPath("/app/settings/members")).toBe(
+      "/login?next=%2Fapp%2Fsettings%2Fmembers",
+    );
+  });
+});
