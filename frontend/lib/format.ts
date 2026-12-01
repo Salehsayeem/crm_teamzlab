@@ -65,6 +65,24 @@ export function formatMoney(
   return `${sign}${CURRENCY_SYMBOL}${body}`;
 }
 
+/**
+ * Date-time rendering (P3.8 contact/timeline timestamps). Intl-based like the
+ * shell header's date rendering — dates are not money, so the numerals toggle
+ * does not apply (P3.3 contract: formatMoney/formatNumber own digits; dates
+ * follow the locale).
+ */
+export function formatDateTime(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 function parse(value: NumericInput, fn: string): {
   sign: string;
   intDigits: string;
