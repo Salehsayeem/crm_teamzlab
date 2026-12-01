@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ErrorBanner from "@/components/auth/error-banner";
 import TextField from "@/components/auth/text-field";
@@ -44,7 +43,6 @@ export default function OtpForm({
   withWorkspaceName?: boolean;
 }) {
   const t = useTranslations("auth.otp");
-  const router = useRouter();
   const { number } = useFormatters();
   const setSession = useSessionStore((s) => s.setSession);
 
@@ -95,10 +93,8 @@ export default function OtpForm({
           role: result.data.role,
         },
       });
-      // 02_AppFlow §1: a fresh Owner lands in the onboarding wizard (the
-      // /onboarding guard bounces already-onboarded owners onward); everyone
-      // else goes to the default landing ("/" until the P3.7 shell).
-      router.replace(result.data.role === "owner" ? "/onboarding" : "/");
+      // Where this session lands is the (auth)-layout AuthGuard's §1
+      // decision (resolveAuthLanding over GET /workspace) — never routed here.
       return;
     }
     setFailure(result.code);

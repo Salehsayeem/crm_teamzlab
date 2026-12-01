@@ -37,12 +37,10 @@ test("signup happy path: request OTP -> verify -> session + refresh cookie", asy
 
   await test.step("verify creates the trial workspace and session", async () => {
     await page.getByRole("button", { name: "Verify & continue" }).click();
-    // 02_AppFlow §1 puts a fresh owner on /onboarding, but the (auth)-layout
-    // AuthGuard (guard.tsx:17) races otp-form.tsx:101's role-conditional
-    // replace and lands "/" instead — frontend fix round 2 must resolve that
-    // and tighten this back to /onboarding only. Accept both until then; the
-    // step's intent (an authenticated session, asserted below) is unchanged.
-    await expect(page).toHaveURL(/:\/\/localhost:3000\/(onboarding)?$/);
+    // 02_AppFlow §1: the session lands where the (auth)-layout AuthGuard
+    // decides (resolveAuthLanding over GET /workspace) — a fresh signup is a
+    // first-time owner, so the wizard it is (fix round 2 made this real).
+    await expect(page).toHaveURL(/:\/\/localhost:3000\/onboarding$/);
     const session = await page.evaluate(() =>
       localStorage.getItem("bikri-session"),
     );
