@@ -87,6 +87,13 @@ export default function ThreadPanel({
       setSendError({ code: res.code, retry: () => void runSend() });
       return;
     }
+    // Queued offline (P3.16): resolve as queued — no false error toast; the
+    // text stays in the composer (it has NOT sent yet), the shell banner owns
+    // the queued count and will flush on reconnect.
+    if ("queued" in res) {
+      setSendError(null);
+      return;
+    }
     setBody("");
     setSendError(null);
     const key = ["inbox-thread", entry.id];

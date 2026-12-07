@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/client";
+import { readQueued, type ApiQueued } from "@/lib/api/queue-fetch";
 
 /**
  * Activities contract (FR-401/402/404, P3.10) over the frozen backend:
@@ -102,26 +103,33 @@ export async function listToday(): Promise<ApiResult<TodayItem[]>> {
   }
 }
 
-/** POST /activities/{id}/done — idempotent server-side; noop when already done. */
-export async function completeActivity(id: string): Promise<ApiResult<Activity>> {
+/** POST /activities/{id}/done — idempotent server-side; noop when already
+ * done. Offline (P3.16 queue) resolves as the typed queued envelope — the
+ * host commits optimistically; the banner owns the queued state. */
+export async function completeActivity(id: string): Promise<ApiResult<Activity> | ApiQueued> {
   try {
     const { data, error, response } = await api.POST(
       "/api/v1/activities/{activity_id}/done",
       { params: { path: { activity_id: id } } },
     );
+    const queued = readQueued(data);
+    if (queued) return { ok: true, queued };
     return decodeItem(response, data, error);
   } catch {
     return { ok: false, code: "ERR_NETWORK" };
   }
 }
 
-/** POST /activities/{id}/undo — idempotent; noop when already open. */
-export async function undoActivity(id: string): Promise<ApiResult<Activity>> {
+/** POST /activities/{id}/undo — idempotent; noop when already open; queued
+ * envelope offline (same as completeActivity). */
+export async function undoActivity(id: string): Promise<ApiResult<Activity> | ApiQueued> {
   try {
     const { data, error, response } = await api.POST(
       "/api/v1/activities/{activity_id}/undo",
       { params: { path: { activity_id: id } } },
     );
+    const queued = readQueued(data);
+    if (queued) return { ok: true, queued };
     return decodeItem(response, data, error);
   } catch {
     return { ok: false, code: "ERR_NETWORK" };

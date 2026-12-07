@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 
+import { queuedFetch } from "./queue-fetch";
 import type { paths } from "./schema";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -91,4 +92,7 @@ export function createApiClient(fetch?: (input: RequestInfo | URL, init?: Reques
   return client;
 }
 
-export const api = createApiClient();
+// The singleton rides the offline-queue seam (P3.16): allow-listed mutations
+// that REJECT off the network enqueue and resolve queued. Test-injected
+// fetches (createApiClient(fetch)) stay queue-free — mock semantics intact.
+export const api = createApiClient(queuedFetch(globalThis.fetch.bind(globalThis)));

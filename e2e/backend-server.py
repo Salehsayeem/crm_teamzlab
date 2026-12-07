@@ -36,4 +36,12 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 import uvicorn  # noqa: E402 (after env/logging setup)
 
-uvicorn.run("app.main:app", host="127.0.0.1", port=8000, log_level="info")
+# BACKEND_PORT (P4.3 precedent): an unrelated app can hold :3000/:8000 on a
+# dev machine, so the derived local config boots the backend elsewhere.
+# Default stays 8000 — the committed playwright.config.ts is untouched.
+uvicorn.run(
+    "app.main:app",
+    host="127.0.0.1",
+    port=int(os.environ.get("BACKEND_PORT", "8000")),
+    log_level="info",
+)

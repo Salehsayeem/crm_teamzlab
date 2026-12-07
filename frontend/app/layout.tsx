@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
@@ -22,6 +22,12 @@ const themeInit = `(function(){try{var s=localStorage.getItem(${JSON.stringify(
 
 export const metadata: Metadata = {
   title: APP_NAME,
+  manifest: "/manifest.json", // P3.16 PWA (02_AppFlow §2: public, never auth-gated)
+};
+
+// §1 light values (brand fill / surface-0) — cited, not invented.
+export const viewport: Viewport = {
+  themeColor: "#15803D",
 };
 
 export default async function RootLayout({

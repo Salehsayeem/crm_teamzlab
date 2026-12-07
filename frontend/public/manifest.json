@@ -1,0 +1,29 @@
+{
+  "name": "Bikri",
+  "short_name": "Bikri",
+  "description": "WhatsApp-first sales CRM for Bangladesh.",
+  "start_url": "/app/today",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#15803D",
+  "background_color": "#FAFAFA",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
