@@ -4,6 +4,7 @@
  * (eslint no-restricted-imports fires elsewhere).
  */
 export { AnimatePresence } from "framer-motion";
+export { CountUp } from "./CountUp";
 export { Fade } from "./Fade";
 export { Press } from "./Press";
 export { Sheet } from "./Sheet";

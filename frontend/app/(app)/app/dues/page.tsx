@@ -1,6 +1,9 @@
-import NotBuilt from "@/components/shell/not-built";
+import DuesView from "@/components/features/dues/dues-view";
 
-/** 02_AppFlow §2: /app/dues (Owner/Admin/Viewer) — the screen is P3.12's. */
+/**
+ * 02_AppFlow §2: /app/dues (Owner/Admin/Viewer) — FR-603 dues dashboard
+ * (summary tiles + aging buckets + per-customer rows). P3.12.
+ */
 export default function DuesPage() {
-  return <NotBuilt screen="dues" />;
+  return <DuesView />;
 }

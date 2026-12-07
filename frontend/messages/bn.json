@@ -870,5 +870,113 @@
         "impersonationStart": "ইম্পারসোনেশন শুরু হয়েছে"
       }
     }
+  },
+  "dues": {
+    "errors": {
+      "ERR_NOT_FOUND": "এই বাকি হিসাবটি আর নেই বা সরানো হয়েছে।",
+      "ERR_OVERPAY": "এই পরিমাণ অবশিষ্ট ব্যালেন্সের চেয়ে বেশি।",
+      "ERR_VALIDATION": "এই মানটি মেলেনি। খুঁটিয়ে দেখে আবার চেষ্টা করুন।",
+      "ERR_CONFLICT": "অনুরোধটি দ্বন্দ্বে আছে—আবার চেষ্টা করুন।",
+      "ERR_SERVER": "আমাদের দিকে কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+      "ERR_NETWORK": "বিক্রি-তে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখুন।",
+      "ERR_HTTP": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+      "retry": "আবার চেষ্টা করুন"
+    },
+    "status": {
+      "open": "খোলা",
+      "settled": "পরিশোধিত",
+      "written_off": "লেখা বাতিল"
+    },
+    "methods": {
+      "cash": "ক্যাশ",
+      "bkash": "বিকাশ",
+      "nagad": "নগদ",
+      "bank": "ব্যাংক",
+      "other": "অন্যান্য"
+    },
+    "buckets": {
+      "current": "চলতি",
+      "1_30": "১–৩০ দিন",
+      "31_60": "৩১–৬০ দিন",
+      "61_90": "৬১–৯০ দিন",
+      "90_plus": "৯০+ দিন"
+    },
+    "dashboard": {
+      "title": "বাকি",
+      "newDues": "নতুন বাকি",
+      "summary": {
+        "outstanding": "মোট বাকি",
+        "overdue": "সময় পেরিয়েছে"
+      },
+      "colAccount": "হিসাব",
+      "colBalance": "ব্যালেন্স",
+      "colStatus": "স্ট্যাটাস",
+      "colAging": "বয়স",
+      "colDue": "শেষ তারিখ",
+      "empty": {
+        "title": "এখনও কোনো বাকি নেই",
+        "body": "মোট ও ঐচ্ছিক অগ্রিমসহ বিক্রি লিখুন — ব্যালেন্স নিজে থেকেই হিসাব হয়, কখনো জমা রাখা হয় না।",
+        "cta": "প্রথম বিক্রি লিখুন"
+      }
+    },
+    "statement": {
+      "back": "বাকিতে ফিরে যান",
+      "accountHeading": "হিসাব",
+      "due": "শেষ তারিখ",
+      "balanceHeading": "ব্যালেন্স",
+      "totalPaid": "মোট {total} · জমা {paid}",
+      "paymentsHeading": "লেনদেন",
+      "paymentsEmpty": "এখনও কোনো লেনদেন নেই — ব্যালেন্স মোটের সমান। লেনদেন হলে এখানে ক্রমানুসারে দেখা যাবে।",
+      "receiptView": "রিসিট দেখুন"
+    },
+    "payment": {
+      "heading": "লেনদেন যোগ করুন",
+      "amount": "পরিমাণ",
+      "method": "মাধ্যম",
+      "date": "তারিখ",
+      "note": "নোট",
+      "receipt": "রিসিট (ঐচ্ছিক)",
+      "receiptHint": "PDF, PNG, JPEG বা WEBP, সর্বোচ্চ ১০ MB। সার্ভার আসল ফাইলের ধরন যাচাই করে।",
+      "receiptRemove": "সরান",
+      "receiptErr": {
+        "receiptErrMime": "ওই ফাইলের ধরন চলবে না। PDF, PNG, JPEG বা WEBP ব্যবহার করুন।",
+        "receiptErrTooLarge": "ফাইলটি ১০ MB এর বেশি বড়।",
+        "receiptErrEmpty": "ফাইলটি ফাঁকা।"
+      },
+      "amountErr": {
+        "errRequired": "পরিমাণ লিখুন।",
+        "errInvalid": "সংখ্যায় লিখুন, পয়সার জন্য সর্বোচ্চ দুটি দশমিক।",
+        "errPositive": "পরিমাণ শূন্যের বেশি হতে হবে।",
+        "errOverpay": "এই পরিমাণ অবশিষ্ট ব্যালেন্সের চেয়ে বেশি।"
+      },
+      "overpayHint": "অবশিষ্ট ব্যালেন্সের ({balance}) চেয়ে বেশি। সার্ভার এটি গ্রহণ করবে না।",
+      "save": "লেনদেন সংরক্ষণ"
+    },
+    "create": {
+      "heading": "নতুন বাকি",
+      "contactLabel": "কাস্টমার",
+      "contactSearchLabel": "কন্টাক্ট খুঁজুন",
+      "contactSearchPlaceholder": "নাম, ফোন বা ইমেইল",
+      "contactPickLabel": "কন্টাক্ট বাছুন",
+      "contactPickPlaceholder": "বাছাই করুন…",
+      "contactSelected": "নির্বাচিত: {name}",
+      "titleLabel": "শিরোনাম",
+      "totalLabel": "মোট",
+      "totalPreview": "রেকর্ড হবে: {total}",
+      "dueDateLabel": "শেষ তারিখ (ঐচ্ছিক)",
+      "advanceShow": "আরো তথ্য — অগ্রিম পেমেন্ট",
+      "advanceHide": "অগ্রিম লুকান",
+      "advanceAmount": "অগ্রিম পরিমাণ",
+      "advanceMethodLabel": "অগ্রিম মাধ্যম",
+      "errContactRequired": "কাস্টমার বাছুন।",
+      "errTitleRequired": "শিরোনাম লিখুন।",
+      "errTotalRequired": "মোট পরিমাণ লিখুন।",
+      "errTotal": {
+        "errInvalid": "সংখ্যায় লিখুন, পয়সার জন্য সর্বোচ্চ দুটি দশমিক।",
+        "errPositive": "মোট পরিমাণ শূন্যের বেশি হতে হবে।"
+      },
+      "dealPrefillFailed": "ওই ডিলটি লোড হয়নি — ফর্মটি নিজে পূরণ করুন।",
+      "submit": "বাকি তৈরি করুন"
+    }
   }
 }
