@@ -175,7 +175,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </button>
             ) : null}
           </nav>
-          <MoreSheet open={moreOpen} entries={sheet} onDismiss={() => setMoreOpen(false)} />
+          <MoreSheet
+            open={moreOpen}
+            entries={sheet}
+            role={role}
+            onDismiss={() => setMoreOpen(false)}
+          />
         </div>
       </div>
     </AppGuard>

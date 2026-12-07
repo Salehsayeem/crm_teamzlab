@@ -14,10 +14,12 @@ import {
   type AuditAction,
   type AuditEvent,
 } from "@/lib/api/settings";
+import type { Locale } from "@/lib/format";
 import { useSessionStore } from "@/lib/session";
 import { useDelayedShow } from "@/lib/use-delayed-show";
 import { settingsAffordances } from "./roles";
-import { formatDateTime, StateError } from "./ui";
+import { StateError } from "./ui";
+import { formatDateTime } from "@/lib/format";
 
 /**
  * 02_AppFlow §2: /app/settings/audit — FR-905 display, OWNER-only (§2 row +
@@ -36,7 +38,7 @@ export function actionLabelKey(action: string): string {
     : "unknown";
 }
 
-export function AuditTable({ items, locale }: { items: AuditEvent[]; locale: string }) {
+export function AuditTable({ items, locale }: { items: AuditEvent[]; locale: Locale }) {
   const t = useTranslations("settings.audit");
   return (
     <div className="overflow-x-auto">
@@ -85,7 +87,7 @@ function AuditContainer() {
   const codeText = (code: string): string =>
     terr.has(code) ? terr(code) : terr("ERR_HTTP");
   const queryClient = useQueryClient();
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const [action, setAction] = useState("");
 
   const list = useInfiniteQuery({
