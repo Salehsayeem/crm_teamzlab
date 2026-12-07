@@ -1037,5 +1037,25 @@
       "dealPrefillFailed": "Couldn't load that deal — fill the form manually.",
       "submit": "Create dues"
     }
+  },  "offline": {
+    "banner": {
+      "offline": "Offline — notes and tasks are saved and send on reconnect. WhatsApp messages wait for network; everything else needs a connection.",
+      "queued": "{count} saved — will send on reconnect",
+      "flushing": "Sending saved items…",
+      "flushed": "{count} sent",
+      "failed": "{count} failed to send",
+      "retry": "Retry",
+      "dismiss": "Dismiss"
+    },
+    "page": {
+      "title": "You're offline",
+      "body": "Reconnect to use Bikri. Notes and tasks saved offline will send on reconnect.",
+      "retry": "Try again"
+    }
+  },
+  "install": {
+    "prompt": "Add {name} to your phone",
+    "install": "Install",
+    "dismiss": "Dismiss"
   }
 }

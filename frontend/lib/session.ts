@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { setAuthCallbacks, setAuthTokenGetter } from "@/lib/api/client";
+import { purgeApiCache } from "@/lib/sw-register";
 
 export type SessionUser = {
   userId: string;
@@ -33,9 +34,18 @@ export const createSessionStore = () =>
         // Earliest wins: the signup moment anchors TTFF (P3.6) across
         // re-login; clear() keeps it for the same reason.
         setSession: ({ token, user }) =>
-          set((s) => ({ token, user, startedAt: s.startedAt ?? Date.now() })),
+          set((s) => {
+            // Tenant hygiene (P3.16): the SW caches API GETs by URL only — a
+            // workspace switch (or cross-tenant re-login) must purge them so
+            // cached tenant data never crosses a workspace on a shared device.
+            if (user.workspaceId !== (s.user?.workspaceId ?? null)) void purgeApiCache();
+            return { token, user, startedAt: s.startedAt ?? Date.now() };
+          }),
         setToken: (token) => set({ token }),
-        clear: () => set({ token: null, user: null }),
+        clear: () => {
+          void purgeApiCache(); // logout: cached tenant data never outlives a session
+          set({ token: null, user: null });
+        },
       }),
       {
         name: SESSION_STORAGE_KEY,

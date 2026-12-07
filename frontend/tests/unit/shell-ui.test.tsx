@@ -63,15 +63,15 @@ describe("PermissionDenied (02_AppFlow §4 shared 403 panel)", () => {
   });
 });
 
-describe("OfflineBanner (presence-only; P3.16 owns queue states)", () => {
-  it("shows the §5 offline line while offline", () => {
-    const html = render(<OfflineBanner offline />);
+describe("OfflineBanner (P3.16: queue-backed via the injectable BannerInput)", () => {
+  it("shows the honest offline copy while offline", () => {
+    const html = render(<OfflineBanner input={{ offline: true, flushing: false, queuedCount: 0, failedCount: 0, showFlushed: false, flushedCount: null, failedDismissedFor: 0 }} />);
     expect(html).toContain('role="status"');
     expect(html).toContain("Offline");
   });
 
-  it("renders nothing while online", () => {
-    expect(render(<OfflineBanner offline={false} />)).toBe("");
+  it("renders nothing while online with an empty queue", () => {
+    expect(render(<OfflineBanner input={{ offline: false, flushing: false, queuedCount: 0, failedCount: 0, showFlushed: false, flushedCount: null, failedDismissedFor: 0 }} />)).toBe("");
   });
 });
 
