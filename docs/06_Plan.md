@@ -71,7 +71,7 @@
 - [ ] **P3.12** Dues UI: dashboard (outstanding/overdue/aging), statement page, payment entry form w/ receipt upload + inline overpay error (FR-601–603).
 - [ ] **P3.13** Inbox UI: lead-inbox triage, WhatsApp threads, capture-to-deal chip w/ editable suggestion (FR-501–503). 
 - [ ] **P3.14** Settings: workspace (currency read-only display), members (invite/roles), integrations (WhatsApp connect), audit view (FR-905 display).
-- [ ] **P3.15** Billing UI: plan cards, usage vs limits, bKash/Nagad/Stripe checkout flows, invoices, manual-invoice note (FR-903/904).
+- [x] **P3.15** Billing UI: plan cards, usage vs limits, bKash/Nagad/Stripe checkout flows, invoices, manual-invoice note (FR-903/904). → done Owner-only billing screen over the six frozen endpoints; honest pending checkout (stub URLs never rendered), manual-invoice mark-paid with 409 surfacing; 247 unit tests green (112d979)
 - [ ] **P3.16** PWA: manifest, service worker (app-shell precache, offline GET, notes/tasks mutation queue, queued WhatsApp banner), Android install prompt (TECH §8).
 - [ ] **P3.17** bn/en completeness sweep: every route, state (loading/empty/error/denied), toasts; Bengali leading rule applied; numerals toggle verified on money everywhere.
 
