@@ -487,5 +487,83 @@
       "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
       "ERR_HTTP": "Something went wrong. Try again."
     }
+  },
+  "billing": {
+    "title": "Billing",
+    "subtitle": "Plan, usage, and invoices.",
+    "retry": "Retry",
+    "errors": {
+      "ERR_SERVER": "Something went wrong on our side. Try again.",
+      "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+      "ERR_HTTP": "Something went wrong. Try again.",
+      "ERR_FORBIDDEN": "Billing is Owner-only. Ask your workspace Owner.",
+      "ERR_VALIDATION": "That didn't validate. Check it and try again.",
+      "ERR_CONFLICT": "This invoice is already settled — paid invoices can't be marked again.",
+      "ERR_NOT_FOUND": "Invoice not found — refresh the list."
+    },
+    "plan": {
+      "title": "Current plan",
+      "current": "Current plan"
+    },
+    "trial": {
+      "badge": "Trial",
+      "banner": "You're on the Pro trial — free, no card. It ends {date}. After it, Free-tier limits apply; your data is kept."
+    },
+    "usage": {
+      "title": "Usage vs limits",
+      "contacts": "Contacts",
+      "pipelines": "Pipelines",
+      "seats": "Seats",
+      "of": "{used} of {limit}",
+      "usedOfUnlimited": "{used} used — unlimited",
+      "unlimited": "Unlimited",
+      "atCap": "At cap",
+      "lagNote": "Counts may lag by up to a minute."
+    },
+    "cards": {
+      "title": "Plans",
+      "perSeat": "per seat / month",
+      "unlimited": "Unlimited",
+      "seats": "Seats",
+      "contacts": "Contacts",
+      "pipelines": "Pipelines",
+      "choose": "Choose for checkout",
+      "chosen": "Chosen"
+    },
+    "checkout": {
+      "title": "Pay online",
+      "forPlan": "Plan",
+      "createdTitle": "Invoice created — status pending",
+      "pending": "Pending",
+      "notLive": "{provider} isn't live yet — it is being activated. This invoice stays pending; nothing is charged.",
+      "manualHint": "To pay today, use the manual invoice below — mark it paid once the money has moved.",
+      "note": "Online payment isn't live yet. Buttons create a pending invoice — nothing is charged and nothing confirms it until the provider goes live."
+    },
+    "manual": {
+      "title": "Manual invoice",
+      "note": "The working path today: create a manual invoice, pay outside Bikri however you do today, then mark it paid here — your plan activates right after.",
+      "create": "Create invoice"
+    },
+    "invoices": {
+      "title": "Invoices",
+      "emptyTitle": "No invoices yet",
+      "emptyBody": "Create a manual invoice, pay as you do today, then mark it paid here — the plan activates.",
+      "emptyCta": "Create manual invoice",
+      "markPaid": "Mark paid",
+      "status": {
+        "pending": "Pending",
+        "paid": "Paid",
+        "failed": "Failed",
+        "refunded": "Refunded"
+      },
+      "createdLabel": "Created {date}",
+      "paidLabel": "Paid {date}"
+    },
+    "providers": {
+      "bkash": "bKash",
+      "nagad": "Nagad",
+      "stripe": "Card (Stripe)",
+      "manual": "Manual"
+    }
   }
 }
