@@ -439,6 +439,7 @@ test("row 09 dues statement: A deep-linking B's statement gets the error banner"
   bPayloads.arm();
   await bPage.goto(statementUrl);
   await expect(bPage.getByTestId("dues-statement")).toBeVisible(); // B renders its own statement
+  await settle(bPage); // the wrapper testid renders pre-data — drain only after queries land
   expect(await bPayloads.drain()).toContain(w.bDues.title); // payload control
   await bPage.close();
 
@@ -536,7 +537,8 @@ test("row 13 billing: A's billing page never carries B invoice ids", async ({ br
   const bPayloads = capture(bPage);
   bPayloads.arm();
   await bPage.goto("/app/settings/billing");
-  await expect(bPage.locator("main ul li").first()).toBeVisible(); // B control: its invoice row renders
+  await expect(bPage.locator("main ul li").first()).toBeVisible(); // billing content renders
+  await settle(bPage); // invoices can land after the usage list — drain only after queries land
   const bBodies = await bPayloads.drain();
   expect(bBodies).toContain(w.bInvoice.id); // payload control
   await bPage.close();
