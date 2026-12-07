@@ -115,8 +115,17 @@ describe("isActiveEntry", () => {
   it("settings matches every /app/settings/* route via its prefix", () => {
     expect(isActiveEntry(settings, "/app/settings/workspace")).toBe(true);
     expect(isActiveEntry(settings, "/app/settings/members")).toBe(true);
-    expect(isActiveEntry(settings, "/app/settings/audit")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/audit", "owner")).toBe(true);
     expect(isActiveEntry(settings, "/app/dues")).toBe(false);
+  });
+  it("P3.14 carry: the §2 Owner-only children stay active for the Owner only", () => {
+    expect(isActiveEntry(settings, "/app/settings/audit", "owner")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/billing", "owner")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/audit", "admin")).toBe(false);
+    expect(isActiveEntry(settings, "/app/settings/billing", "admin")).toBe(false);
+    // Deny-by-default for null/unknown roles (mirrors visibleNav's treatment).
+    expect(isActiveEntry(settings, "/app/settings/audit", null)).toBe(false);
+    expect(isActiveEntry(settings, "/app/settings/audit", "ghost")).toBe(false);
   });
 });
 

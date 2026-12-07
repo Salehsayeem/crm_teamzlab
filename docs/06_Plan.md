@@ -70,7 +70,7 @@
 - [ ] **P3.11** Dashboard: 4 stat tiles + funnel chart, skeletons, count-up (03_UI_Spec §4).
 - [ ] **P3.12** Dues UI: dashboard (outstanding/overdue/aging), statement page, payment entry form w/ receipt upload + inline overpay error (FR-601–603).
 - [ ] **P3.13** Inbox UI: lead-inbox triage, WhatsApp threads, capture-to-deal chip w/ editable suggestion (FR-501–503). 
-- [ ] **P3.14** Settings: workspace (currency read-only display), members (invite/roles), integrations (WhatsApp connect), audit view (FR-905 display).
+- [x] **P3.14** Settings: workspace (currency read-only display), members (invite/roles), integrations (WhatsApp connect), audit view (FR-905 display). → done 4 tabs live; WhatsApp connect stays a stub card — no connect/status endpoint exists (gap-diff in task report); nav active-prefix scoped per §2 (audit/billing owner-only) (P3.14 feat commit on worktree-agent-a04e3438d181a7277)
 - [ ] **P3.15** Billing UI: plan cards, usage vs limits, bKash/Nagad/Stripe checkout flows, invoices, manual-invoice note (FR-903/904).
 - [ ] **P3.16** PWA: manifest, service worker (app-shell precache, offline GET, notes/tasks mutation queue, queued WhatsApp banner), Android install prompt (TECH §8).
 - [ ] **P3.17** bn/en completeness sweep: every route, state (loading/empty/error/denied), toasts; Bengali leading rule applied; numerals toggle verified on money everywhere.

@@ -1,6 +1,6 @@
-import NotBuilt from "@/components/shell/not-built";
+import WorkspaceView from "@/components/features/settings/workspace-view";
 
-/** 02_AppFlow §2: /app/settings/workspace (Owner/Admin) — the screen is P3.14's. */
+/** 02_AppFlow §2: /app/settings/workspace (Owner/Admin) — P3.14. */
 export default function SettingsWorkspacePage() {
-  return <NotBuilt screen="settings" />;
+  return <WorkspaceView />;
 }
