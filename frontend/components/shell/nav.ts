@@ -27,6 +27,13 @@ export type NavEntry = {
   roles: readonly Role[];
   /** Route prefix that marks the entry active (defaults to href). */
   match?: string;
+  /**
+   * P3.14 carry: prefixes that deactivate the entry for roles OUTSIDE the
+   * given list — the settings active-prefix must not span §2's Owner-only
+   * children (audit, billing) for an Admin sitting on a server-denied page,
+   * while the Owner keeps "Settings" active there.
+   */
+  exclude?: readonly { prefix: string; roles: readonly Role[] }[];
 };
 
 const ALL_ROLES: readonly Role[] = ROLES;
@@ -40,12 +47,18 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { key: "dues", href: "/app/dues", roles: ["owner", "admin", "viewer"] },
   { key: "reports", href: "/app/reports", roles: ["owner", "admin"] },
   // §2 has no bare /app/settings row; the nav target is the first settings
-  // page, and every /app/settings/* route marks the entry active.
+  // page, and /app/settings/* marks the entry active — EXCEPT the §2
+  // Owner-only children (audit, billing), which only keep it active for the
+  // Owner.
   {
     key: "settings",
     href: "/app/settings/workspace",
     roles: ["owner", "admin"],
     match: "/app/settings",
+    exclude: [
+      { prefix: "/app/settings/audit", roles: ["owner"] },
+      { prefix: "/app/settings/billing", roles: ["owner"] },
+    ],
   },
 ];
 
@@ -80,7 +93,20 @@ export function splitNav(role: string | null): {
   };
 }
 
-export function isActiveEntry(entry: NavEntry, pathname: string): boolean {
+export function isActiveEntry(
+  entry: NavEntry,
+  pathname: string,
+  role: string | null = null,
+): boolean {
+  if (
+    entry.exclude?.some(
+      ({ prefix, roles }) =>
+        (pathname === prefix || pathname.startsWith(`${prefix}/`)) &&
+        (role === null || !(roles as readonly string[]).includes(role)),
+    )
+  ) {
+    return false;
+  }
   const prefix = entry.match ?? entry.href;
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }

@@ -29,12 +29,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const offline = useOffline();
   const { tabs, sheet } = splitNav(role);
-  const active = [...tabs, ...sheet].find((e) => isActiveEntry(e, pathname));
+  const active = [...tabs, ...sheet].find((e) => isActiveEntry(e, pathname, role));
 
   const railLink = (entry: NavEntry) => {
     const Icon = NAV_ICONS[entry.key];
     const label = t(`nav.${entry.key}`);
-    const activeNow = isActiveEntry(entry, pathname);
+    const activeNow = isActiveEntry(entry, pathname, role);
     return (
       <Link
         key={entry.key}
@@ -133,7 +133,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {tabs.map((entry) => {
               const Icon = NAV_ICONS[entry.key];
               const label = t(`nav.${entry.key}`);
-              const activeNow = isActiveEntry(entry, pathname);
+              const activeNow = isActiveEntry(entry, pathname, role);
               return (
                 <Link
                   key={entry.key}
@@ -175,7 +175,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </button>
             ) : null}
           </nav>
-          <MoreSheet open={moreOpen} entries={sheet} onDismiss={() => setMoreOpen(false)} />
+          <MoreSheet
+            open={moreOpen}
+            entries={sheet}
+            role={role}
+            onDismiss={() => setMoreOpen(false)}
+          />
         </div>
       </div>
     </AppGuard>

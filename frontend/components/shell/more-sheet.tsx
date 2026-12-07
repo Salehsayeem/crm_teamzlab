@@ -16,10 +16,13 @@ import { isActiveEntry, type NavEntry } from "./nav";
 export default function MoreSheet({
   open,
   entries,
+  role,
   onDismiss,
 }: {
   open: boolean;
   entries: NavEntry[];
+  /** P3.14 carry: the settings active-prefix is role-scoped (nav.ts). */
+  role: string | null;
   onDismiss: () => void;
 }) {
   const t = useTranslations("shell");
@@ -77,7 +80,7 @@ export default function MoreSheet({
               {entries.map((entry) => {
                 const Icon = NAV_ICONS[entry.key] as BikriIcon;
                 const label = t(`nav.${entry.key}`);
-                const active = isActiveEntry(entry, pathname);
+                const active = isActiveEntry(entry, pathname, role);
                 return (
                   <Link
                     key={entry.key}

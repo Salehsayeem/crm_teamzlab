@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { NextIntlClientProvider } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import {
   MOBILE_TAB_KEYS,
   NAV_ENTRIES,
@@ -7,6 +9,29 @@ import {
   visibleNav,
   workspaceInitials,
 } from "@/components/shell/nav";
+
+/**
+ * P3.14 fix round 1 (review I1): the mobile More sheet shares the
+ * role-scoped active-prefix — an Owner keeps "Settings" aria-current on the
+ * §2 Owner-only children, an Admin does not. Mutable pathname because the
+ * house mock pattern seeds module-level state.
+ */
+const mockPathname = { current: "/app/today" };
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname.current,
+}));
+
+import MoreSheet from "@/components/shell/more-sheet";
+import en from "@/messages/en.json";
+
+function renderMoreSheet(role: string): string {
+  const { sheet } = splitNav(role);
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <MoreSheet open entries={sheet} role={role} onDismiss={() => {}} />
+    </NextIntlClientProvider>,
+  );
+}
 
 /**
  * P3.7 DoD: the nav mirror is a table-driven check across all four FR-901
@@ -115,8 +140,27 @@ describe("isActiveEntry", () => {
   it("settings matches every /app/settings/* route via its prefix", () => {
     expect(isActiveEntry(settings, "/app/settings/workspace")).toBe(true);
     expect(isActiveEntry(settings, "/app/settings/members")).toBe(true);
-    expect(isActiveEntry(settings, "/app/settings/audit")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/audit", "owner")).toBe(true);
     expect(isActiveEntry(settings, "/app/dues")).toBe(false);
+  });
+  it("P3.14 carry: the §2 Owner-only children stay active for the Owner only", () => {
+    expect(isActiveEntry(settings, "/app/settings/audit", "owner")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/billing", "owner")).toBe(true);
+    expect(isActiveEntry(settings, "/app/settings/audit", "admin")).toBe(false);
+    expect(isActiveEntry(settings, "/app/settings/billing", "admin")).toBe(false);
+    // Deny-by-default for null/unknown roles (mirrors visibleNav's treatment).
+    expect(isActiveEntry(settings, "/app/settings/audit", null)).toBe(false);
+    expect(isActiveEntry(settings, "/app/settings/audit", "ghost")).toBe(false);
+  });
+  it("P3.14 fix round 1: the mobile More sheet shares the role-scoped prefix (review I1)", () => {
+    mockPathname.current = "/app/settings/audit";
+    // Owner on the Owner-only child: Settings stays aria-current.
+    const ownerHtml = renderMoreSheet("owner");
+    expect(ownerHtml).toContain('aria-current="page"');
+    expect(ownerHtml).toContain("Settings");
+    // Admin on the same page: it must not read as active.
+    const adminHtml = renderMoreSheet("admin");
+    expect(adminHtml).not.toContain('aria-current="page"');
   });
 });
 
