@@ -217,6 +217,10 @@ function ContactDetailInner({ id }: { id: string }) {
 
   const c = contact.data;
   const items = accumulateTimeline(timeline.data?.pages ?? []);
+  const timelineErrMsg =
+    timeline.error instanceof Error && terr.has(timeline.error.message)
+      ? terr(timeline.error.message)
+      : terr("ERR_HTTP");
 
   function itemTitle(item: TimelineItem): string {
     switch (item.type) {
@@ -229,6 +233,16 @@ function ContactDetailInner({ id }: { id: string }) {
       case "deal":
         return item.title;
     }
+  }
+
+  /** Row headline: "title · money" for deal rows; payment's title IS the
+   *  money (no other title in the payload), so it must never get the
+   *  suffix — appending amount would print ৳X · ৳X. */
+  function itemHeadline(item: TimelineItem): string {
+    const amount = timelineMoney(item, { locale });
+    return amount && item.type !== "payment"
+      ? `${itemTitle(item)} · ${amount}`
+      : itemTitle(item);
   }
 
   function itemMeta(item: TimelineItem): string {
@@ -341,6 +355,18 @@ function ContactDetailInner({ id }: { id: string }) {
               <SkeletonBlock key={i} className="h-14 w-full" />
             ))}
           </div>
+        ) : timeline.isError && items.length === 0 ? (
+          // §4 exclusivity: a failed FIRST fetch is an error, never the
+          // teaching empty (list screen precedent, contacts-view.tsx).
+          <section
+            role="alert"
+            className="mx-auto my-6 w-full max-w-md rounded-md border border-border bg-surface-1 p-6"
+          >
+            <p className="text-sm text-danger-text">{timelineErrMsg}</p>
+            <Btn variant="secondary" className="mt-3" onClick={() => void timeline.refetch()}>
+              {t("detail.retry")}
+            </Btn>
+          </section>
         ) : items.length === 0 ? (
           <EmptyState
             icon={<BackIcon />}
@@ -354,7 +380,6 @@ function ContactDetailInner({ id }: { id: string }) {
             <ul className="flex flex-col gap-2">
               {items.map((item) => {
                 const ItemIcon = ITEM_ICONS[item.type];
-                const amount = timelineMoney(item, { locale });
                 return (
                   <li
                     key={item.id}
@@ -365,7 +390,7 @@ function ContactDetailInner({ id }: { id: string }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-ink">
-                        {amount ? `${itemTitle(item)} · ${amount}` : itemTitle(item)}
+                        {itemHeadline(item)}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-ink-muted">{itemMeta(item)}</p>
                     </div>
@@ -387,9 +412,7 @@ function ContactDetailInner({ id }: { id: string }) {
             ) : null}
             {timeline.isError ? (
               <p role="alert" className="text-sm text-danger-text">
-                {timeline.error instanceof Error && terr.has(timeline.error.message)
-                  ? terr(timeline.error.message)
-                  : terr("ERR_HTTP")}
+                {timelineErrMsg}
               </p>
             ) : null}
           </>
