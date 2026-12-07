@@ -68,7 +68,7 @@
 - [ ] **P3.9** Pipeline Kanban: drag with optimistic move + revert-on-error (02_AppFlow §3), won→dues sheet, lost reason dialog, list view, filters + saved views; virtualization beyond 200 (04_TRD §5). Keyboard move mode + axe pass.
 - [ ] **P3.10** Today screen: ordered sections, one-tap Done/Call/WhatsApp chips, optimistic done (FR-402).
 - [ ] **P3.11** Dashboard: 4 stat tiles + funnel chart, skeletons, count-up (03_UI_Spec §4).
-- [ ] **P3.12** Dues UI: dashboard (outstanding/overdue/aging), statement page, payment entry form w/ receipt upload + inline overpay error (FR-601–603).
+- [x] **P3.12** Dues UI: dashboard (outstanding/overdue/aging), statement page, payment entry form w/ receipt upload + inline overpay error (FR-601–603). → done dashboard (tiles+buckets+per-customer rows) + statement (paisa-exact via CountUp, receipts via download-url) + payment entry (ERR_OVERPAY inline, form preserved; raw-bytes receipt upload via lib/api/files.ts) + /app/dues/new?deal= create; vitest 249/249 (+45), tsc/eslint/parity clean; toast + QueryClientProvider arrive via P3.9 merge; worktree branch worktree-agent-a52e54626872bc83a (1011c66)
 - [ ] **P3.13** Inbox UI: lead-inbox triage, WhatsApp threads, capture-to-deal chip w/ editable suggestion (FR-501–503). 
 - [ ] **P3.14** Settings: workspace (currency read-only display), members (invite/roles), integrations (WhatsApp connect), audit view (FR-905 display).
 - [ ] **P3.15** Billing UI: plan cards, usage vs limits, bKash/Nagad/Stripe checkout flows, invoices, manual-invoice note (FR-903/904).
