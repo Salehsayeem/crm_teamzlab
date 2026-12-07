@@ -27,17 +27,12 @@ service-gate composites (every gate that is NOT a matrix action:
 workspace/dashboard/inbox reads, files, dues, inbox writes, pipelines) + 8
 scope/special cases (S1-S8).
 
-DEFECT-BE-001 (backend frozen — reported, not fixed; see task-p4.2-report):
-the members WRITE path (PATCH /members/{id}/role, POST /members/{id}/
-deactivate, POST /members/join) runs on a bare SessionLocal transaction that
-never sets app.tenant_id, while user_memberships is ENABLE+FORCE RLS (0007).
-Under the bikri_app (NOBYPASSRLS) role the service SELECT therefore sees
-zero rows -> 404 "membership not found" instead of the matrix contract
-(owner 200; owner-row guard 403 "cannot change the owner role" / "cannot
-deactivate the owner"). Verified live against this DB; the three affected
-cells below carry the brief's verbatim expectations under strict xfail so
-the probe stays full-strength and the suite fails loudly the moment the
-backend is fixed (marker must be removed with the fix)."""
+DEFECT-BE-001 history: the members WRITE path used to run GUC-less against
+FORCE-RLS user_memberships, so the members.role-owner cell and the S7/S8
+owner-guard probes carried strict xfails. BE-FIX-2 fixed the path
+(invite/change_role/deactivate ride tenant_session; join SETs the GUC from
+the signed invite token), the markers were removed, and the probes below
+run full-strength plain."""
 
 import os
 import uuid
@@ -70,12 +65,6 @@ ROLES = ("owner", "admin", "member", "viewer")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
 DENY = "insufficient role"
-
-DEFECT_BE_001 = (
-    "DEFECT-BE-001 (backend frozen, see test module docstring): members write "
-    "path is GUC-less against FORCE-RLS user_memberships -> 404 'membership "
-    "not found' instead of the contract result"
-)
 
 
 @pytest.fixture()
@@ -306,9 +295,8 @@ MATRIX_PARAMS = []
 for _action, _allowed, _msg in MATRIX_ROWS:
     for _role in ROLES:
         _ok = _role in _allowed
-        _defect = DEFECT_BE_001 if (_action == "members.role" and _role == "owner") else None
-        MATRIX_PARAMS.append((_action, _role, 200 if _ok else 403, None if _ok else _msg, _defect))
-del _action, _allowed, _msg, _role, _ok, _defect
+        MATRIX_PARAMS.append((_action, _role, 200 if _ok else 403, None if _ok else _msg))
+del _action, _allowed, _msg, _role, _ok
 
 
 def _request_for(action: str, role: str, pg_engines):  # noqa: F811
@@ -347,7 +335,7 @@ def _request_for(action: str, role: str, pg_engines):  # noqa: F811
 
 
 @pytest.mark.parametrize(
-    "action,role,expected_status,expected_message,defect_reason",
+    "action,role,expected_status,expected_message",
     MATRIX_PARAMS,
     ids=[f"{p[0]}-{p[1]}" for p in MATRIX_PARAMS],
 )
@@ -355,18 +343,12 @@ def test_matrix_cell(
     api_env,
     pg_engines,  # noqa: F811
     _reset_overrides,
-    request,
     action,
     role,
     expected_status,
     expected_message,
-    defect_reason,
 ):
     _seed(pg_engines)
-    if defect_reason is not None:
-        # strict: if the backend defect is fixed, the XPASS turns the suite
-        # red until this marker is removed — the probe never weakens
-        request.node.add_marker(pytest.mark.xfail(reason=defect_reason, strict=True))
     method, url, body = _request_for(action, role, pg_engines)
     with _as(USER_BY_ROLE[role], role) as client:
         if body is not None:
@@ -589,11 +571,6 @@ def test_member_list_omits_other_reps_deal(api_env, pg_engines, _reset_overrides
         assert deal_id not in [str(item["id"]) for item in resp.json()["data"]["items"]]
 
 
-_XF_OWNER_ROLE = DEFECT_BE_001 + " (expected 403 'cannot change the owner role')"
-_XF_OWNER_DEACT = DEFECT_BE_001 + " (expected 403 'cannot deactivate the owner')"
-
-
-@pytest.mark.xfail(strict=True, reason=_XF_OWNER_ROLE)
 def test_role_change_targeting_owner_membership_is_403(api_env, pg_engines, _reset_overrides):  # noqa: F811
     """S7 — the owner membership row is immutable (members_service owner
     guard; FR-905 R-H3)."""
@@ -606,7 +583,6 @@ def test_role_change_targeting_owner_membership_is_403(api_env, pg_engines, _res
     assert resp.json()["error"]["message"] == "cannot change the owner role"  # verbatim
 
 
-@pytest.mark.xfail(strict=True, reason=_XF_OWNER_DEACT)
 def test_deactivate_targeting_owner_membership_is_403(api_env, pg_engines, _reset_overrides):  # noqa: F811
     """S8 — the owner cannot be deactivated (members_service owner guard)."""
     _seed(pg_engines)

@@ -44,7 +44,7 @@ def _require_role(claims: TenantClaims, allowed: set[str]) -> None:
 async def invite(
     body: InviteIn,
     claims: Annotated[TenantClaims, Depends(get_claims)],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner", "admin"})
     data = await members_service.invite(session, claims.tid, body.target, body.role)
@@ -77,7 +77,7 @@ async def change_role(
     membership_id: uuid.UUID,
     body: RoleIn,
     claims: Annotated[TenantClaims, Depends(get_claims)],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner"})
     data = await members_service.change_role(
@@ -90,7 +90,7 @@ async def change_role(
 async def deactivate(
     membership_id: uuid.UUID,
     claims: Annotated[TenantClaims, Depends(get_claims)],
-    session: Annotated[AsyncSession, Depends(get_db)],
+    session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner", "admin"})
     data = await members_service.deactivate(session, claims.tid, membership_id)
