@@ -1,4 +1,6 @@
 import type {
+  ApiResult,
+  Invoice,
   InvoiceStatus,
   PaidPlan,
   Subscription,
@@ -38,6 +40,31 @@ export function isPayable(status: InvoiceStatus): boolean {
 /** Narrow a plan-card id to the CheckoutIn/ManualInvoiceIn union (no "free"). */
 export function isPaidPlan(id: string): id is PaidPlan {
   return id === "starter" || id === "pro" || id === "business";
+}
+
+/**
+ * Per-row mark-paid error state (I2): the pure decision unit behind the
+ * invoice row render. The handler maps the API outcome through
+ * `markPaidOutcome`; each row asks `markErrorForRow` whether THIS row shows
+ * the banner. `retryable` is always false — re-marking a settled invoice
+ * would just 409 again (§5: Retry only where safe).
+ */
+export type MarkError = { id: string; code: string; retryable: false };
+
+/** API outcome → row-error state: every !ok code surfaces, ok clears it. */
+export function markPaidOutcome(
+  invoiceId: string,
+  result: ApiResult<Invoice>,
+): MarkError | null {
+  return result.ok ? null : { id: invoiceId, code: result.code, retryable: false };
+}
+
+/** Render condition: the banner shows only on the row that owns the error. */
+export function markErrorForRow(
+  markError: MarkError | null,
+  invoiceId: string,
+): MarkError | null {
+  return markError !== null && markError.id === invoiceId ? markError : null;
 }
 
 /** Card highlight input: the subscription's effective plan, as returned. */

@@ -21,7 +21,16 @@ import type {
   Invoice,
   PaidPlan,
 } from "@/lib/api/billing";
-import { isCurrentPlan, isPaidPlan, isPayable, usagePercent, usageState } from "./model";
+import {
+  isCurrentPlan,
+  isPaidPlan,
+  isPayable,
+  markErrorForRow,
+  markPaidOutcome,
+  usagePercent,
+  usageState,
+  type MarkError,
+} from "./model";
 import { Badge, Btn, EmptyState, ErrorNote, SkeletonBlock } from "./ui";
 
 /**
@@ -101,10 +110,14 @@ export default function BillingView() {
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   const [markBusyId, setMarkBusyId] = useState<string | null>(null);
-  const [markError, setMarkError] = useState<{ id: string; code: string } | null>(null);
+  const [markError, setMarkError] = useState<MarkError | null>(null);
   const [planChoice, setPlanChoice] = useState<PaidPlan>("starter");
 
   const showSkeleton = useDelayedShow(sub.isPending || plans.isPending);
+  // I1: the invoices payload is the largest and can outlast sub+plans — its
+  // skeleton gate tracks ITS OWN query, or the section renders blank after
+  // the others settle (no required state = DoD 2 violation).
+  const invoicesSkeleton = useDelayedShow(invoices.isPending);
 
   async function runCheckout(provider: CheckoutProvider) {
     setCheckoutBusy(provider);
@@ -134,11 +147,11 @@ export default function BillingView() {
     setMarkError(null);
     const res = await markInvoicePaid(inv.id);
     setMarkBusyId(null);
-    if (!res.ok) {
-      // 409 ERR_CONFLICT (double-mark) surfaces per-row — never a silent no-op (§5).
-      setMarkError({ id: inv.id, code: res.code });
-      return;
-    }
+    // pure mapping (I2): every !ok — incl. the double-mark 409 ERR_CONFLICT —
+    // surfaces per-row; ok clears. Never a silent no-op (§5).
+    const outcome = markPaidOutcome(inv.id, res);
+    setMarkError(outcome);
+    if (outcome !== null) return;
     // plan flip renders from the refetched subscription — never client-computed
     void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
     void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
@@ -413,7 +426,7 @@ export default function BillingView() {
           {t("invoices.title")}
         </h2>
         {invoices.isPending ? (
-          showSkeleton ? (
+          invoicesSkeleton ? (
             <div className="mt-3 flex flex-col gap-2">
               <SkeletonBlock className="h-14 w-full" />
               <SkeletonBlock className="h-14 w-full" />
@@ -479,13 +492,17 @@ export default function BillingView() {
                       >
                         {t("invoices.markPaid")}
                       </Btn>
-                      {markError && markError.id === inv.id && (
-                        <ErrorNote
-                          code={markError.code}
-                          text={t(`errors.${codeText(markError.code)}`)}
-                          retryLabel={t("retry")}
-                        />
-                      )}
+                      {(() => {
+                        // pure render condition (I2): banner only on the owning row
+                        const rowError = markErrorForRow(markError, inv.id);
+                        return rowError && (
+                          <ErrorNote
+                            code={rowError.code}
+                            text={t(`errors.${codeText(rowError.code)}`)}
+                            retryLabel={t("retry")}
+                          />
+                        );
+                      })()}
                     </span>
                   )}
                   {/* no Retry on the row error: re-marking would just 409 again (retry only where safe, §5) */}
