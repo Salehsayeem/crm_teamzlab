@@ -491,6 +491,7 @@
   "dues": {
     "errors": {
       "ERR_NOT_FOUND": "This dues account no longer exists or was removed.",
+      "ERR_OVERPAY": "That amount exceeds the remaining balance.",
       "ERR_VALIDATION": "That value did not validate. Check it and try again.",
       "ERR_CONFLICT": "Conflicting request — try again.",
       "ERR_SERVER": "Something went wrong on our side. Try again.",

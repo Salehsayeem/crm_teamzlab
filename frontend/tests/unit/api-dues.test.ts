@@ -159,6 +159,18 @@ describe("createDues body — money as decimal STRINGS only", () => {
       advance_method: "cash",
     });
   });
+
+  it("maps the create-path ERR_OVERPAY (advance > total trips the backend trigger)", async () => {
+    mockApi.POST.mockResolvedValue(errEnvelope("ERR_OVERPAY", 400));
+    expect(
+      await createDues({
+        contact_id: "c1",
+        title: "x",
+        total: "100",
+        advance: "150",
+      }),
+    ).toEqual({ ok: false, code: "ERR_OVERPAY" });
+  });
 });
 
 describe("addPayment body + ERR_OVERPAY mapping", () => {
