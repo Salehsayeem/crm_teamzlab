@@ -81,7 +81,7 @@
 - [ ] **P4.2** Permission matrix E2E: all 4 roles × core actions (FR-901); Member reading another rep's deal → 403 (SRS §7).
 - [ ] **P4.3** Money E2E: dues lifecycle — partial payments ×3, balance exact; concurrent double-pay race test; statement matches UI to the paisa (SRS §7).
 - [ ] **P4.4** Import chaos pack: 5 real-world messy sheets (mixed Bangla headers, duplicate phones, empty rows, formula cells); error report correctness; chunked export >10k roundtrip.
-- [ ] **P4.5** Webhook resilience: replayed/duplicate/out-of-order Meta events; signature failure; bKash callback storm (idempotency verified).
+- [x] **P4.5** Webhook resilience: replayed/duplicate/out-of-order Meta events; signature failure; bKash callback storm (idempotency verified). → done backend/tests/test_webhook_resilience.py — 24 rows (26 collected cases) green, BASE 810 → 836; net-new: Meta mid-processing IntegrityError race branch + Stripe concurrent storm; FLAG: no processed_webhook_events ledger (R-I2 sufficient, Post-MVP proposal) (this commit — report: task-p4.5-report.md)
 - [ ] **P4.6** Offline & network: flight-mode E2E for offline queue + queued WhatsApp banner; 3G-throttled LCP budget check (04_TRD §5).
 - [ ] **P4.7** i18n & a11y gate: key parity, bn rendering sweep, axe clean app-wide, keyboard-only core flows, reduced-motion snapshot (SRS §4.4/4.5).
 - [ ] **P4.8** Load: k6 on dashboard + import + today endpoints at M2 targets (SRS §8.3 note — validate, then re-baseline numbers in SRS).
