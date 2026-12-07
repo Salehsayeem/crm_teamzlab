@@ -1037,5 +1037,36 @@
       "dealPrefillFailed": "Couldn't load that deal — fill the form manually.",
       "submit": "Create dues"
     }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "kpis": {
+      "heading": "Key numbers",
+      "pipeline": "Pipeline value",
+      "won": "Won this month",
+      "tasks": "Tasks today",
+      "dues": "Outstanding dues"
+    },
+    "funnel": {
+      "heading": "Pipeline funnel",
+      "switcherLabel": "Choose pipeline",
+      "pipelineN": "Pipeline {n}",
+      "dealsLabel": "Open deals: {count}",
+      "probability": "Win chance: {p}%",
+      "empty": "No open deals in this pipeline yet — move a deal into a stage and it shows here."
+    },
+    "empty": {
+      "title": "Your numbers will live here",
+      "body": "This home shows pipeline value, wins this month, today's tasks, and outstanding dues. Set up a pipeline with stages to get started.",
+      "cta": "Set up your pipeline"
+    },
+    "errors": {
+      "ERR_VALIDATION": "That value did not validate. Check it and try again.",
+      "ERR_CONFLICT": "Conflicting request — try again.",
+      "ERR_SERVER": "Something went wrong on our side. Try again.",
+      "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+      "ERR_HTTP": "Something went wrong. Try again.",
+      "retry": "Retry"
+    }
   }
 }
