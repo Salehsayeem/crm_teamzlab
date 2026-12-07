@@ -487,5 +487,112 @@
       "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
       "ERR_HTTP": "Something went wrong. Try again."
     }
+  },
+  "dues": {
+    "errors": {
+      "ERR_NOT_FOUND": "This dues account no longer exists or was removed.",
+      "ERR_VALIDATION": "That value did not validate. Check it and try again.",
+      "ERR_CONFLICT": "Conflicting request — try again.",
+      "ERR_SERVER": "Something went wrong on our side. Try again.",
+      "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
+      "ERR_HTTP": "Something went wrong. Try again.",
+      "retry": "Retry"
+    },
+    "status": {
+      "open": "Open",
+      "settled": "Settled",
+      "written_off": "Written off"
+    },
+    "methods": {
+      "cash": "Cash",
+      "bkash": "bKash",
+      "nagad": "Nagad",
+      "bank": "Bank",
+      "other": "Other"
+    },
+    "buckets": {
+      "current": "Current",
+      "1_30": "1–30 days",
+      "31_60": "31–60 days",
+      "61_90": "61–90 days",
+      "90_plus": "90+ days"
+    },
+    "dashboard": {
+      "title": "Dues",
+      "newDues": "New dues",
+      "summary": {
+        "outstanding": "Total outstanding",
+        "overdue": "Overdue"
+      },
+      "colAccount": "Account",
+      "colBalance": "Balance",
+      "colStatus": "Status",
+      "colAging": "Aging",
+      "colDue": "Due date",
+      "empty": {
+        "title": "No dues yet",
+        "body": "Record a sale with a total and optional advance — the balance computes itself and stays derived, never stored.",
+        "cta": "Record your first sale"
+      }
+    },
+    "statement": {
+      "back": "Back to dues",
+      "accountHeading": "Account",
+      "due": "Due",
+      "balanceHeading": "Balance",
+      "totalPaid": "Total {total} · Paid {paid}",
+      "paymentsHeading": "Payments",
+      "paymentsEmpty": "No payments recorded yet — the balance equals the total. Payments appear here in entry order.",
+      "receiptView": "View receipt"
+    },
+    "payment": {
+      "heading": "Add payment",
+      "amount": "Amount",
+      "method": "Method",
+      "date": "Date",
+      "note": "Note",
+      "receipt": "Receipt (optional)",
+      "receiptHint": "PDF, PNG, JPEG, or WEBP up to 10 MB. The server checks the real file type.",
+      "receiptRemove": "Remove",
+      "receiptErr": {
+        "receiptErrMime": "That file type is not allowed. Use PDF, PNG, JPEG, or WEBP.",
+        "receiptErrTooLarge": "That file is over 10 MB.",
+        "receiptErrEmpty": "That file is empty."
+      },
+      "amountErr": {
+        "errRequired": "Enter an amount.",
+        "errInvalid": "Use digits with up to two paisa decimals.",
+        "errPositive": "The amount must be above zero.",
+        "errOverpay": "This payment exceeds the remaining balance."
+      },
+      "overpayHint": "Above the remaining balance ({balance}). The server will reject it.",
+      "save": "Save payment"
+    },
+    "create": {
+      "heading": "New dues",
+      "contactLabel": "Customer",
+      "contactSearchLabel": "Search contacts",
+      "contactSearchPlaceholder": "Name, phone, or email",
+      "contactPickLabel": "Pick a contact",
+      "contactPickPlaceholder": "Choose…",
+      "contactSelected": "Selected: {name}",
+      "titleLabel": "Title",
+      "totalLabel": "Total",
+      "totalPreview": "Will record as {total}",
+      "dueDateLabel": "Due date (optional)",
+      "advanceShow": "More — advance payment",
+      "advanceHide": "Hide advance",
+      "advanceAmount": "Advance amount",
+      "advanceMethodLabel": "Advance method",
+      "errContactRequired": "Pick a customer.",
+      "errTitleRequired": "Enter a title.",
+      "errTotalRequired": "Enter a total.",
+      "errTotal": {
+        "errInvalid": "Use digits with up to two paisa decimals.",
+        "errPositive": "The total must be above zero."
+      },
+      "dealPrefillFailed": "Couldn't load that deal — fill the form manually.",
+      "submit": "Create dues"
+    }
   }
 }
