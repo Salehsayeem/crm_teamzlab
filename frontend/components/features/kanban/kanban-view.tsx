@@ -53,6 +53,10 @@ export function KanbanView({ zones, total, canWrite, onIntent }: KanbanViewProps
       useDragStore.getState().dispatch({ type: "POINTER_MOVE", x: e.clientX, y: e.clientY });
       const el = document.elementFromPoint(e.clientX, e.clientY);
       const zoneEl = el?.closest("[data-zone-idx]");
+      // Hover must be EXPLICIT: a miss (empty space, header, outside the
+      // board) drops the target so a release over the gap cancels instead of
+      // silently committing the last-hovered zone (review I2).
+      let hover: { zoneIdx: number; pos: number } | null = null;
       if (zoneEl) {
         const zoneIdx = Number(zoneEl.getAttribute("data-zone-idx"));
         const body = zoneEl.querySelector("[data-zone-body]");
@@ -65,9 +69,12 @@ export function KanbanView({ zones, total, canWrite, onIntent }: KanbanViewProps
             Math.max(0, Math.floor(offset + (e.clientY - rect.top) / CARD_STRIDE)),
             zone.deals.length,
           );
-          useDragStore.getState().dispatch({ type: "HOVER", zoneIdx, pos });
+          hover = { zoneIdx, pos };
         }
       }
+      useDragStore
+        .getState()
+        .dispatch(hover ? { type: "HOVER", ...hover } : { type: "HOVER", zoneIdx: -1, pos: 0 });
     };
     const onUp = () => {
       const d = useDragStore.getState();
@@ -75,7 +82,7 @@ export function KanbanView({ zones, total, canWrite, onIntent }: KanbanViewProps
         if (d.cursor.zoneIdx >= 0) {
           d.dispatch({ type: "COMMIT", targetKeys: zoneKeys });
         } else {
-          d.dispatch({ type: "CANCEL" });
+          d.dispatch({ type: "CANCEL" }); // released over no zone: no move
         }
       }
     };

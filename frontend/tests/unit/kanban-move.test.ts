@@ -234,3 +234,37 @@ describe("lost drop → required reason (FR-306)", () => {
     expect(s2.overlay).toBeNull();
   });
 });
+
+describe("lost failure RETRY (review I1 — the lost patch must survive into the toast)", () => {
+  it("SUBMIT_LOST carries the effective patch into the intent; FAILED stores it; RETRY re-arms and resends", () => {
+    const a = deal();
+    const dropped = reduceMove(start(a), { type: "DROPPED", dealId: a.id, targetKey: LOST_ZONE });
+    const reasoned = reduceMove(dropped, { type: "SET_REASON", reason: "price", custom: "" });
+    const submitted = reduceMove(reasoned, { type: "SUBMIT_LOST" });
+    expect(submitted.pending?.patch).toEqual({ status: "lost", lost_reason: "price" });
+    const failed = reduceMove(submitted, { type: "FAILED", code: "ERR_NETWORK" });
+    // The toast carries the EFFECTIVE patch (not the patch:null from DROPPED).
+    expect(failed.toast?.intent.patch).toEqual({ status: "lost", lost_reason: "price" });
+    expect(cards(failed, "s1").map((d) => d.id)).toEqual([a.id]); // revert parked the card back
+    expect(cards(failed, LOST_ZONE)).toHaveLength(0);
+    const retried = reduceMove(failed, { type: "RETRY" });
+    expect(retried.pending?.patch).toEqual({ status: "lost", lost_reason: "price" });
+    expect(retried.pending?.sent).toBe(true);
+    expect(cards(retried, LOST_ZONE).map((d) => d.id)).toEqual([a.id]);
+    expect(retried.toast).toBeNull();
+  });
+
+  it("RETRY keeps the persistent toast when it cannot act (no silent dismiss)", () => {
+    const a = deal();
+    const failed = reduceMove(
+      reduceMove(start(a), { type: "DROPPED", dealId: a.id, targetKey: "s2" }),
+      { type: "FAILED", code: "ERR_NETWORK" },
+    );
+    // Force the (today unreachable) null-patch toast: RETRY must keep the
+    // toast rather than silently dismissing it (review I1's breach class).
+    const poisoned = { ...failed, toast: failed.toast ? { ...failed.toast, intent: { ...failed.toast.intent, patch: null } } : null };
+    const retried = reduceMove(poisoned, { type: "RETRY" });
+    expect(retried.toast).not.toBeNull();
+    expect(retried.pending).toBeNull();
+  });
+});
