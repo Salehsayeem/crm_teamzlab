@@ -699,5 +699,70 @@
       "stripe": "Card (Stripe)",
       "manual": "Manual"
     }
+  },
+  "inbox": {
+    "tabs": {
+      "aria": "Inbox status filter",
+      "new": "New",
+      "done": "Handled",
+      "dismissed": "Dismissed"
+    },
+    "list": {
+      "aria": "Lead inbox",
+      "loadMore": "Load more"
+    },
+    "empty": {
+      "newTitle": "No new leads",
+      "newBody": "When a customer messages your WhatsApp business number, their message lands here - turn it into a deal or mark it handled.",
+      "doneTitle": "Nothing marked handled yet",
+      "doneBody": "Leads you turn into deals or mark handled show up here.",
+      "dismissedTitle": "No dismissed leads",
+      "dismissedBody": "Leads you dismiss are kept here.",
+      "refresh": "Refresh"
+    },
+    "entry": {
+      "unnamed": "Unknown contact",
+      "createDeal": "Create deal",
+      "resolve": "Mark handled",
+      "dismiss": "Dismiss"
+    },
+    "dialog": {
+      "title": "Create a deal from this chat",
+      "nameLabel": "Deal name",
+      "suggestionHint": "Suggested from the chat - edit it if needed.",
+      "noSuggestionHint": "Leave blank to use the phone number as the deal name.",
+      "create": "Create deal",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "thread": {
+      "aria": "WhatsApp thread",
+      "unnamed": "Conversation",
+      "placeholder": "Select a lead to read the conversation.",
+      "loadOlder": "Load older messages",
+      "empty": "No messages in this conversation yet.",
+      "received": "Received message",
+      "sent": "Sent message",
+      "replyLabel": "Write a reply",
+      "send": "Send"
+    },
+    "banners": {
+      "dealCreated": "Deal created.",
+      "resolved": "Marked as handled.",
+      "dismissed": "Lead dismissed."
+    },
+    "errors": {
+      "retry": "Retry",
+      "dismiss": "Close",
+      "ERR_CONFLICT": "This lead was already handled elsewhere - the list was refreshed.",
+      "ERR_NO_PIPELINE": "No pipeline found. Create a pipeline first, then try again.",
+      "ERR_PROVIDER": "Couldn't send - the provider had a problem. Try again.",
+      "ERR_NETWORK": "Network problem - check your connection and try again.",
+      "ERR_SERVER": "Something went wrong - try again.",
+      "ERR_HTTP": "The request didn't complete - try again.",
+      "ERR_VALIDATION": "That input doesn't look right - please review it.",
+      "threadNotFound": "This conversation is no longer available.",
+      "noChannel": "No WhatsApp channel is connected for this workspace yet. Ask your workspace owner to connect one."
+    }
   }
 }
