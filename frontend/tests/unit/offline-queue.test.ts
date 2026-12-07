@@ -6,6 +6,7 @@ import {
   outcomeFor,
   QUEUE_STORAGE_KEY,
   type ReplaySend,
+  setQueueWorkspaceSource,
   useOfflineQueueStore,
 } from "@/lib/offline-queue";
 
@@ -190,5 +191,73 @@ describe("replay regression — no queue recursion (P3.16)", () => {
     expect(entries[0].id).toBe(id); // same entry, no duplicate appended
     expect(entries[0].status).toBe("failed");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("workspace stamp (review fix I1 — cross-session replay)", () => {
+  it("stamps the CURRENT workspace at enqueue time", () => {
+    const store = createOfflineQueueStore();
+    store.getState().clear();
+    setQueueWorkspaceSource(() => "w1");
+    const id = store.getState().enqueue({
+      method: "POST",
+      path: "/api/v1/messages/send",
+      params: { path: {} },
+      body: { contact_id: "c1", body: "hi" },
+    });
+    const entry = store.getState().entries.find((e) => e.id === id);
+    expect(entry?.workspaceId).toBe("w1");
+    setQueueWorkspaceSource(() => null);
+  });
+
+  it("foreign-workspace flush → FAILED-KEPT, never sent", async () => {
+    const store = createOfflineQueueStore();
+    store.getState().clear();
+    setQueueWorkspaceSource(() => "w1");
+    const id = store.getState().enqueue({
+      method: "POST",
+      path: "/api/v1/messages/send",
+      params: { path: {} },
+      body: { contact_id: "c1", body: "hi" },
+    });
+    setQueueWorkspaceSource(() => "w2"); // user B on the shared device
+    const send = vi.fn(async () => OK);
+    const report = await flushQueue(store, send);
+    expect(send).not.toHaveBeenCalled(); // never sent under B's token
+    const entry = store.getState().entries.find((e) => e.id === id);
+    expect(entry?.status).toBe("failed"); // kept, visible with dismiss
+    expect(entry?.lastCode).toBe("ERR_WORKSPACE_CHANGED");
+    expect(report.flushed).toBe(0);
+    expect(report.failed).toBe(1);
+    // Manual Retry while the mismatch persists: still never sent.
+    await flushQueue(store, send, { includeFailed: true });
+    expect(send).not.toHaveBeenCalled();
+    // Same-workspace relogin (A back in w1): the kept entry becomes
+    // retryable again — via the manual Retry tap (auto flush never retries
+    // failed entries, by design).
+    setQueueWorkspaceSource(() => "w1");
+    const retry = await flushQueue(store, send, { includeFailed: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(retry.flushed).toBe(1);
+    setQueueWorkspaceSource(() => null);
+  });
+
+  it("same-workspace flush is unaffected by the stamp", async () => {
+    const store = createOfflineQueueStore();
+    store.getState().clear();
+    setQueueWorkspaceSource(() => "w1");
+    store.getState().enqueue({
+      method: "POST",
+      path: "/api/v1/messages/send",
+      params: { path: {} },
+      body: { contact_id: "c1", body: "hi" },
+    });
+    setQueueWorkspaceSource(() => "w1"); // same workspace on flush
+    const send = vi.fn(async () => OK);
+    const report = await flushQueue(store, send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(report.flushed).toBe(1);
+    expect(store.getState().entries).toHaveLength(0);
+    setQueueWorkspaceSource(() => null);
   });
 });

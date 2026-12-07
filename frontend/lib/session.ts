@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { setAuthCallbacks, setAuthTokenGetter } from "@/lib/api/client";
+import { setQueueWorkspaceSource } from "@/lib/offline-queue";
 import { purgeApiCache } from "@/lib/sw-register";
 
 export type SessionUser = {
@@ -73,6 +74,10 @@ export function isAuthRoute(pathname: string): boolean {
  */
 export function connectSession(): void {
   setAuthTokenGetter(() => useSessionStore.getState().token);
+  // Queue tenant stamp (P3.16 review fix I1): entries carry the workspace at
+  // enqueue; flush refuses foreign-workspace entries (FAILED-KEPT, never
+  // sent) so queued data never replays into another tenant.
+  setQueueWorkspaceSource(() => useSessionStore.getState().user?.workspaceId ?? null);
   setAuthCallbacks({
     onToken: (token) => useSessionStore.getState().setToken(token),
     onUnauthorized: () => {

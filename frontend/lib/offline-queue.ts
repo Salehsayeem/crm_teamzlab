@@ -31,13 +31,22 @@ export type QueuedEntry = {
   params: { path: Record<string, string> };
   /** Parsed JSON request body (unknown here; typed per-branch at replay). */
   body?: unknown;
+  /** Workspace stamped AT ENQUEUE (I1, review fix 1): flush refuses entries
+   * whose stamp differs from the CURRENT session's workspace — queued data
+   * never replays into another tenant on a shared device (FAILED-KEPT,
+   * visible with dismiss — never silently dropped, never sent). */
+  workspaceId: string | null;
   enqueuedAt: number;
   status: "queued" | "failed";
   attempts: number;
   lastCode?: string;
 };
 
-export type QueuedInput = Omit<QueuedEntry, "id" | "enqueuedAt" | "status" | "attempts" | "lastCode">;
+/** Callers never pass the stamp — the store reads the workspace source. */
+export type QueuedInput = Omit<
+  QueuedEntry,
+  "id" | "enqueuedAt" | "status" | "attempts" | "lastCode" | "workspaceId"
+>;
 
 export type ReplaySend = (entry: QueuedEntry) => Promise<{ status: number }>;
 
@@ -53,6 +62,18 @@ export function outcomeFor(status: number): "flushed" | "failed" {
 }
 
 export const QUEUE_STORAGE_KEY = "bikri-offline-queue";
+
+/**
+ * Workspace source for the enqueue stamp + flush comparison (the client.ts
+ * `setAuthTokenGetter` injectable-seam pattern — avoids a session→queue
+ * import cycle; session.ts plugs the real source in connectSession). Null =
+ * no live session (anonymous), which can never match a stamped entry.
+ */
+let getWorkspaceId: () => string | null = () => null;
+
+export function setQueueWorkspaceSource(source: () => string | null): void {
+  getWorkspaceId = source;
+}
 
 type QueueState = {
   entries: QueuedEntry[];
@@ -86,7 +107,14 @@ export const createOfflineQueueStore = () =>
           set((s) => ({
             entries: [
               ...s.entries,
-              { ...input, id, enqueuedAt: Date.now(), status: "queued", attempts: 0 },
+              {
+                ...input,
+                id,
+                workspaceId: getWorkspaceId(),
+                enqueuedAt: Date.now(),
+                status: "queued",
+                attempts: 0,
+              },
             ],
           }));
           return id;
@@ -139,6 +167,16 @@ export async function flushQueue(
     for (const id of ids) {
       const entry = store.getState().entries.find((e) => e.id === id);
       if (!entry) continue; // removed mid-cycle (e.g. session clear)
+      // Cross-session guard (review fix I1): an entry stamped for a DIFFERENT
+      // workspace than the current session is NEVER sent and NEVER silently
+      // dropped — it transitions to FAILED-KEPT (visible, dismissable). Manual
+      // Retry keeps it failed while the mismatch persists and works again on a
+      // same-workspace relogin.
+      if (entry.workspaceId !== getWorkspaceId()) {
+        store.getState().markFailed(entry.id, "ERR_WORKSPACE_CHANGED");
+        failed += 1;
+        continue;
+      }
       let status: number;
       try {
         ({ status } = await send(entry));

@@ -48,7 +48,7 @@ describe("connectSession wiring (P3.5)", () => {
     vi.mocked(setAuthCallbacks).mockClear();
   });
 
-  it("registers the token getter + refresh callbacks against the singleton", () => {
+  it("registers the token getter + refresh callbacks against the singleton", async () => {
     // connectSession closes over the module singleton by design
     const store = useSessionStore;
     store.getState().clear();
@@ -63,6 +63,24 @@ describe("connectSession wiring (P3.5)", () => {
     callbacks.onUnauthorized();
     expect(store.getState().token).toBeNull();
     expect(store.getState().user).toBeNull();
+    // P3.16 review fix I1: connectSession also plugs the queue's workspace
+    // source — a new enqueue carries the live session's workspace id.
+    const { useOfflineQueueStore } = await import("@/lib/offline-queue");
+    store.getState().setSession({
+      token: "tok-z",
+      user: { userId: "u1", workspaceId: "w-q", role: "owner" },
+    });
+    const qid = useOfflineQueueStore.getState().enqueue({
+      method: "POST",
+      path: "/api/v1/messages/send",
+      params: { path: {} },
+      body: { contact_id: "c1", body: "x" },
+    });
+    expect(
+      useOfflineQueueStore.getState().entries.find((e) => e.id === qid)
+        ?.workspaceId,
+    ).toBe("w-q");
+    useOfflineQueueStore.getState().clear();
   });
 
   it("isAuthRoute covers the four auth screens only", () => {
