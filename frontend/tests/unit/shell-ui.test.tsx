@@ -1,7 +1,10 @@
 import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import AppGuard, { loginRedirectPath } from "@/components/shell/app-guard";
+import AppGuard, {
+  guardRedirect,
+  loginRedirectPath,
+} from "@/components/shell/app-guard";
 import OfflineBanner from "@/components/shell/offline-banner";
 import PermissionDenied from "@/components/shell/permission-denied";
 import en from "@/messages/en.json";
@@ -22,7 +25,13 @@ const mockSession: {
 } = { token: null, user: null };
 
 vi.mock("@/lib/session", () => ({
-  useSessionStore: (selector: (s: unknown) => unknown) => selector(mockSession),
+  // .persist stub: FE-FIX-1's useSessionHydrated reads useSessionStore.persist
+  // in effects; static renders never run them, this only keeps the mock
+  // shape-complete so future effect-running tests don't throw on access.
+  useSessionStore: Object.assign(
+    (selector: (s: unknown) => unknown) => selector(mockSession),
+    { persist: { hasHydrated: () => false, onFinishHydration: () => () => {} } },
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -81,11 +90,28 @@ describe("AppGuard render branches (§1 /app/* auth gate)", () => {
     expect(renderToStaticMarkup(<AppGuard><p>secret</p></AppGuard>)).toBe("");
   });
 
-  it("renders children for a live session", () => {
+  // FE-2: a live token no longer renders children immediately — during the
+  // hydration render the token is the pre-hydration initial state, so the
+  // guard waits for the gate (opens in the mount effect, which static
+  // renders never run). Pre-fix this branch RENDERED children (the bounce
+  // companion flash); the redirect decision itself is pinned by the
+  // guardRedirect table below.
+  it("withholds children until the hydration gate opens (FE-2)", () => {
     seedSession("test-token");
-    expect(renderToStaticMarkup(<AppGuard><p>content</p></AppGuard>)).toContain(
-      "content",
-    );
+    expect(renderToStaticMarkup(<AppGuard><p>content</p></AppGuard>)).toBe("");
+  });
+});
+
+describe("guardRedirect (FE-2 hydration gate — decision table)", () => {
+  it.each([
+    // gate closed: token state unknown — never bounce (the FE-2 defect state)
+    { hydrated: false, token: null, pathname: "/app/contacts", want: null },
+    { hydrated: false, token: "tok", pathname: "/app/contacts", want: null },
+    // gate open: §1 resumes — unauth deep link keeps ?next=, session stays
+    { hydrated: true, token: null, pathname: "/app/contacts", want: "/login?next=%2Fapp%2Fcontacts" },
+    { hydrated: true, token: "tok", pathname: "/app/contacts", want: null },
+  ])("$#: hydrated=$hydrated token=$token -> $want", ({ hydrated, token, pathname, want }) => {
+    expect(guardRedirect({ hydrated, token, pathname })).toBe(want);
   });
 });
 

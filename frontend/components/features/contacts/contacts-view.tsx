@@ -273,8 +273,7 @@ function ContactsViewInner() {
   const hasAnyFilter = Boolean(filters.owner_id || filters.tag || debouncedQuery);
 
   return (
-    <ToastProvider>
-      <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
         {/* Toolbar: search, filters, saved views, New/Import/Export. Export is
             always visible (FR-204, all roles); Import follows contacts.write. */}
         <div className="flex flex-wrap items-end gap-2">
@@ -619,10 +618,14 @@ function ContactsViewInner() {
           </div>
         </Dialog>
       </div>
-    </ToastProvider>
   );
 }
 
+/** FE-1: the provider lives HERE — useToast() in Inner's body needs an ancestor provider on first mount. */
 export default function ContactsView() {
-  return <ContactsViewInner />;
+  return (
+    <ToastProvider>
+      <ContactsViewInner />
+    </ToastProvider>
+  );
 }

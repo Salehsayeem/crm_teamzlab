@@ -1,13 +1,14 @@
 import { NextIntlClientProvider } from "next-intl";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import bn from "@/messages/bn.json";
-import { affordancesFor } from "@/components/features/contacts/affordances";
-import {
+import ContactsView, {
   filtersFromParams,
   filtersToSearchParams,
 } from "@/components/features/contacts/contacts-view";
+import { affordancesFor } from "@/components/features/contacts/affordances";
 import { Badge, EmptyState } from "@/components/features/contacts/ui";
 import { ToastList } from "@/components/features/contacts/toast";
 import {
@@ -16,10 +17,17 @@ import {
   wizardReducer,
 } from "@/components/features/contacts/wizard-machine";
 import { MERGED_MARKER } from "@/lib/api/imports";
+import type { ContactListPage } from "@/lib/api/contacts";
 import type { ReactElement } from "react";
 
 vi.mock("@/lib/api/client", () => ({
   api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
+}));
+
+// ContactsView reads the router (URL-filter effect) and the search params.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 function render(node: ReactElement, messages: object = en): string {
@@ -136,5 +144,59 @@ describe("fill-blanks-only merge copy (no overwrite wording anywhere, en+bn)", (
     expect(failures.length).toBe(1);
     void initialWizardState;
     void wizardReducer;
+  });
+});
+
+/**
+ * FE-1 (P4.1 wave 2): the /app/contacts deep-link crash was a THROW on the
+ * first render — useToast() consumed in ContactsViewInner while the only
+ * ToastProvider mounted inside that same component's own return. A static
+ * render of the DEFAULT EXPORT (no external ToastProvider — the page mounts
+ * exactly this) reproduces it: pre-fix this threw "useToast outside
+ * ToastProvider" before producing any markup.
+ */
+describe("ContactsView default-export mount (FE-1 provider placement)", () => {
+  const PAGE: ContactListPage = {
+    items: [
+      {
+        id: "c-fe1",
+        name: "FE1SMOKE-rahim",
+        primary_phone: "01700000001",
+        secondary_phone: null,
+        email: null,
+        address: null,
+        company_id: null,
+        owner_id: null,
+        tags: [],
+        custom: {},
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+        deleted_at: null,
+      },
+    ],
+    next_cursor: null,
+  };
+
+  function renderContactsView(): string {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryOnMount: false } },
+    });
+    qc.setQueryData(["contacts", "", "", ""], {
+      pages: [PAGE],
+      pageParams: [null],
+    });
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={en as never}>
+          <ContactsView />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("mounts with no external ToastProvider and does not throw; seeded row renders", () => {
+    const html = renderContactsView();
+    expect(html).toContain("FE1SMOKE-rahim");
+    expect(html).toContain("contacts-search");
   });
 });
