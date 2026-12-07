@@ -118,7 +118,7 @@ describe("pointer drag (§5 ghost flow, DOM hit-testing stays on the host)", () 
     if (done.phase === "committed") expect(done.intent.targetKey).toBe("s3");
   });
 
-  it("pointerup over no zone cancels (no move intent)", () => {
+  it("release over the GAP cancels: HOVER(-1) on a hit-test miss, COMMIT at -1 resolves cancelled (review I2)", () => {
     let s = reduceDrag(initialDragState(), {
       type: "LIFT",
       mode: "pointer",
@@ -128,7 +128,31 @@ describe("pointer drag (§5 ghost flow, DOM hit-testing stays on the host)", () 
       x: 0,
       y: 0,
     });
-    s = reduceDrag(s, { type: "CANCEL" });
-    expect(s.phase).toBe("cancelled");
+    // The view dispatches HOVER zoneIdx -1 whenever the hit-test misses.
+    s = reduceDrag(s, { type: "HOVER", zoneIdx: -1, pos: 0 });
+    expect(s.phase).toBe("dragging");
+    if (s.phase === "dragging") expect(s.cursor.zoneIdx).toBe(-1);
+    // pointerup: the view only COMMITs at >= 0; and even a direct COMMIT at
+    // -1 is a machine-level backstop that cancels (no target key resolves).
+    const done = reduceDrag(s, { type: "COMMIT", targetKeys: KEYS });
+    expect(done.phase).toBe("cancelled");
+    if (done.phase === "cancelled") expect(done.source).toEqual({ zoneIdx: 0, pos: 0 });
+  });
+
+  it("release over a zone AFTER the gap commits that zone (explicit hover is the only target)", () => {
+    let s = reduceDrag(initialDragState(), {
+      type: "LIFT",
+      mode: "pointer",
+      dealId: "d1",
+      zoneIdx: 0,
+      pos: 0,
+      x: 0,
+      y: 0,
+    });
+    s = reduceDrag(s, { type: "HOVER", zoneIdx: -1, pos: 0 }); // over the gap
+    s = reduceDrag(s, { type: "HOVER", zoneIdx: 2, pos: 1 }); // back over s3
+    const done = reduceDrag(s, { type: "COMMIT", targetKeys: KEYS });
+    expect(done.phase).toBe("committed");
+    if (done.phase === "committed") expect(done.intent.targetKey).toBe("s3");
   });
 });

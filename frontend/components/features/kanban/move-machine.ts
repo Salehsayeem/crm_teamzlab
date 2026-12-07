@@ -161,12 +161,18 @@ export function reduceMove(state: MoveState, event: MoveEvent): MoveState {
       if (!reason) {
         return { ...state, overlay: { ...overlay, error: true } };
       }
+      // The reason completes the intent's patch: FAILED stores toast.intent
+      // from the pending, so a lost move that fails later must RETRY with the
+      // same effective patch (review I1 — patch:null here broke Retry).
+      const patch = { status: "lost", lost_reason: reason } as const;
+      const intent = { ...p.intent, patch };
       return {
         ...state,
         overlay: null,
         pending: {
           ...p,
-          patch: { status: "lost", lost_reason: reason },
+          intent,
+          patch,
           sent: true,
           op: state.opSeq + 1,
         },
@@ -201,9 +207,10 @@ export function reduceMove(state: MoveState, event: MoveEvent): MoveState {
       const t = state.toast;
       if (!t || state.pending) return state;
       const deal = findDeal(state.zones, t.intent.dealId);
-      if (!deal || deal.status !== "open" || t.intent.patch === null) {
-        return { ...state, toast: null };
+      if (!deal || deal.status !== "open") {
+        return { ...state, toast: null }; // nothing left to retry; SYNC refreshes the board
       }
+      if (t.intent.patch === null) return state; // unreachable today; a persistent toast never silently dismisses (review I1)
       return {
         ...state,
         toast: null,
