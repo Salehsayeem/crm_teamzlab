@@ -78,6 +78,20 @@ export async function listPipelines(): Promise<ApiResult<Pipeline[]>> {
   }
 }
 
+/**
+ * POST /pipelines/sample (settings.write, P2.7): the onboarding sample
+ * "Sales" pipeline. The P3.9 picker offers it as the empty-state action for
+ * owner/admin when a workspace has no pipelines.
+ */
+export async function createSamplePipeline(): Promise<ApiResult<Pipeline>> {
+  try {
+    const { data, error, response } = await api.POST("/api/v1/pipelines/sample");
+    return decode(response, data, error);
+  } catch {
+    return { ok: false, code: "ERR_NETWORK" };
+  }
+}
+
 export async function listCompanies(
   params: { query?: string; limit?: number; cursor?: string } = {},
 ): Promise<ApiResult<CompaniesPage>> {

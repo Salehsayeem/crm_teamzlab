@@ -487,5 +487,139 @@
       "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
       "ERR_HTTP": "Something went wrong. Try again."
     }
+  },
+  "kanban": {
+    "picker": {
+      "title": "Pipelines",
+      "stagesCount": "{count} stages",
+      "emptyTitle": "No pipelines yet",
+      "emptyBody": "Onboarding creates your first pipeline; if it was skipped, the workspace owner can create the sample here.",
+      "ctaSample": "Create the sample pipeline",
+      "creating": "Creating...",
+      "ctaRetry": "Retry",
+      "retry": "Retry",
+      "sampleCreated": "Sample pipeline created"
+    },
+    "zones": {
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "zoneCount": "{count}",
+    "board": {
+      "titleFallback": "Pipeline",
+      "newDeal": "New deal",
+      "readOnlyHint": "Read-only - moving cards is disabled",
+      "viewToggle": "View",
+      "viewBoard": "Board",
+      "viewList": "List",
+      "retry": "Retry"
+    },
+    "filter": {
+      "stage": "Stage",
+      "stageAll": "All stages",
+      "owner": "Owner",
+      "ownerAll": "All owners",
+      "status": "Status",
+      "statusAll": "All statuses",
+      "min": "Min value",
+      "minPlaceholder": "Min",
+      "max": "Max value",
+      "maxPlaceholder": "Max",
+      "moneyInvalid": "Enter an amount like 2500 or 2500.50"
+    },
+    "status": {
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "views": {
+      "label": "Saved views",
+      "none": "No view",
+      "save": "Save view",
+      "saveTitle": "Save view",
+      "nameLabel": "Name",
+      "update": "Update",
+      "delete": "Delete"
+    },
+    "empty": {
+      "title": "No deals yet",
+      "body": "Create your first deal to start the pipeline - then drag cards between stages.",
+      "cta": "Create your first deal",
+      "noMatchTitle": "No deals match",
+      "noMatchBody": "Try clearing the filters.",
+      "noMatchCta": "Clear filters"
+    },
+    "list": {
+      "colTitle": "Deal",
+      "colStage": "Stage",
+      "colValue": "Value",
+      "colStatus": "Status",
+      "colClose": "Expected close"
+    },
+    "aria": {
+      "wonConfirm": "Deal won - confirm sheet open",
+      "lostReason": "Lost deal - provide the reason"
+    },
+    "won": {
+      "title": "Deal won",
+      "confirm": "Save as won",
+      "confirmDues": "Save & create dues",
+      "cancel": "Cancel",
+      "contactHint": "This deal has no contact linked - the dues form will ask for one."
+    },
+    "lost": {
+      "title": "Lost reason",
+      "body": "{title} - why was this deal lost?",
+      "reasonLabel": "Reason",
+      "reasonPick": "Pick a reason",
+      "customPlaceholder": "Describe the reason",
+      "errorRequired": "A reason is required",
+      "submit": "Mark as lost",
+      "cancel": "Cancel"
+    },
+    "lostReasons": {
+      "price": "Price too high",
+      "competitor": "Chose a competitor",
+      "budget": "Budget ran out",
+      "postponed": "Postponed the decision",
+      "no_response": "No response",
+      "not_a_fit": "Product was not a fit",
+      "other": "Other (specify)"
+    },
+    "dealForm": {
+      "title": "New deal",
+      "titleLabel": "Deal title",
+      "titleRequired": "A title is required",
+      "valueLabel": "Value (BDT)",
+      "valuePlaceholder": "0.00",
+      "moneyInvalid": "Enter a valid amount",
+      "stageLabel": "Stage",
+      "submit": "Create"
+    },
+    "toasts": {
+      "created": "Deal created",
+      "viewSaved": "View saved",
+      "viewUpdated": "View updated",
+      "viewDeleted": "View deleted"
+    },
+    "overlay": {
+      "close": "Close"
+    },
+    "errors": {
+      "ERR_LOST_REASON_REQUIRED": "A lost deal needs a reason",
+      "ERR_INVALID_TRANSITION": "This deal was closed elsewhere - refresh the board",
+      "ERR_STAGE_MISMATCH": "That stage is not in this pipeline",
+      "ERR_FORBIDDEN": "You cannot change this deal",
+      "ERR_NOT_FOUND": "Deal not found",
+      "ERR_VALIDATION": "Some input is invalid - please check",
+      "ERR_CONFLICT": "Conflict - please retry",
+      "ERR_SERVER": "Something went wrong - please retry",
+      "ERR_NETWORK": "Network problem - check your connection and retry",
+      "ERR_HTTP": "Something went wrong - please retry"
+    }
+  },
+  "toast": {
+    "retry": "Retry",
+    "dismiss": "Dismiss"
   }
 }

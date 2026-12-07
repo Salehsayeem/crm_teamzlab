@@ -1,6 +1,6 @@
-import NotBuilt from "@/components/shell/not-built";
+import PipelinePicker from "@/components/features/kanban/picker";
 
-/** 02_AppFlow §2: /app/pipeline (all roles) — the screen is P3.9's. */
+/** 02_AppFlow S2: /app/pipeline (all roles) - pipeline picker + board entry. P3.9. */
 export default function PipelinePage() {
-  return <NotBuilt screen="pipeline" />;
+  return <PipelinePicker />;
 }
