@@ -5,9 +5,39 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import ErrorToast, { type ToastState } from "@/components/features/onboarding/toast";
 import { getWorkspace } from "@/lib/api/onboarding";
-import { resolveGuard } from "@/lib/onboarding";
+import { resolveGuard, type GuardVerdict } from "@/lib/onboarding";
 import { useSessionStore } from "@/lib/session";
 import { useDelayedShow } from "@/lib/use-delayed-show";
+
+/**
+ * FE-FIX-2 (the onboarding sibling of FE-FIX-1's guardRedirect): the store's
+ * token/role are the PRE-hydration initial state during the hydration render
+ * (useSyncExternalStore server snapshot), so resolveGuard saw `!token` there
+ * — "not yet known", not "unauthenticated" — and the login effect bounced
+ * every authenticated cold load of /onboarding to /login?next= before the
+ * persisted token landed. §2's WHAT is unchanged (same resolveGuard
+ * verdicts); only WHEN the guard acts is gated.
+ */
+export function onboardingGuardPrefetch(input: {
+  hydrated: boolean;
+  token: string | null;
+  role: string | null;
+}): GuardVerdict | null {
+  if (!input.hydrated) return null; // pre-hydration: token unknown — never route
+  return resolveGuard({ token: input.token, role: input.role, ownerOnboarded: null });
+}
+
+function useSessionHydrated(): boolean {
+  // Deterministic false first value (SSR + hydration render agree); the mount
+  // effect re-syncs with persist.hasHydrated() and, if hydration was still in
+  // flight, onFinishHydration flips it — one extra tick at most.
+  const [hasHydrated, setHasHydrated] = useState(false);
+  useEffect(() => {
+    setHasHydrated(useSessionStore.persist.hasHydrated());
+    return useSessionStore.persist.onFinishHydration(() => setHasHydrated(true));
+  }, []);
+  return hasHydrated;
+}
 
 /**
  * /onboarding gate (02_AppFlow §1/§2: auth; Owner only; once). Unauthenticated
@@ -24,7 +54,8 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [toast, setToast] = useState<ToastState>(null);
 
-  const preFetch = resolveGuard({ token, role, ownerOnboarded: null });
+  const hydrated = useSessionHydrated();
+  const preFetch = onboardingGuardPrefetch({ hydrated, token, role });
   const showSkeleton = useDelayedShow(preFetch === "allow" && !ready);
 
   useEffect(() => {
@@ -63,7 +94,7 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
     };
   }, [preFetch, token, role, attempt, router]);
 
-  if (!token) return null; // §1 redirect in flight
+  if (!hydrated || !token) return null; // hydration gate / §1 redirect in flight
   if (preFetch === "denied") {
     return (
       <section

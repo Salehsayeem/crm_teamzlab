@@ -25,7 +25,13 @@ const mockSession: {
 } = { token: null, user: null };
 
 vi.mock("@/lib/session", () => ({
-  useSessionStore: (selector: (s: unknown) => unknown) => selector(mockSession),
+  // .persist stub: FE-FIX-1's useSessionHydrated reads useSessionStore.persist
+  // in effects; static renders never run them, this only keeps the mock
+  // shape-complete so future effect-running tests don't throw on access.
+  useSessionStore: Object.assign(
+    (selector: (s: unknown) => unknown) => selector(mockSession),
+    { persist: { hasHydrated: () => false, onFinishHydration: () => () => {} } },
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
