@@ -1,6 +1,6 @@
-import NotBuilt from "@/components/shell/not-built";
+import TodayScreen from "@/components/features/today/today-screen";
 
-/** 02_AppFlow §2: /app/today (all roles) — the screen is P3.10's. */
+/** 02_AppFlow §2: /app/today (all roles) — the Rep default screen, P3.10. */
 export default function TodayPage() {
-  return <NotBuilt screen="today" />;
+  return <TodayScreen />;
 }

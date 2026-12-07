@@ -117,6 +117,22 @@ export async function listDeals(
   }
 }
 
+/**
+ * GET /deals/{deal_id} — single-deal fetch for Today's contact/deal
+ * resolution chain (P3.10): deal-linked tasks carry only deal_id, and the
+ * contact (name/phone for the Call/WhatsApp chips) hangs off the deal.
+ */
+export async function getDeal(dealId: string): Promise<ApiResult<Deal>> {
+  try {
+    const { data, error, response } = await api.GET("/api/v1/deals/{deal_id}", {
+      params: { path: { deal_id: dealId } },
+    });
+    return decode(response, data, error);
+  } catch {
+    return { ok: false, code: "ERR_NETWORK" };
+  }
+}
+
 /** PATCH /deals/{deal_id} — body carries only the intended keys (extra=forbid). */
 export async function updateDeal(
   dealId: string,
