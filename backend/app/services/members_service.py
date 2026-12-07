@@ -7,11 +7,12 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.responses import ApiError
 from app.core.security import create_invite_token, decode_invite_token
+from app.core.tenant import tenant_guc_sql
 from app.models import User, UserMembership, Workspace
 from app.services import audit_service
 from app.services.limits_service import effective_plan, limit_for
@@ -103,6 +104,17 @@ async def join(session: AsyncSession, token: str) -> dict[str, Any]:
     tenant_id = uuid.UUID(str(claims["tid"]))
     target = str(claims["target"])
     role = str(claims["role"])
+    # tenant-less resolution (0016 docstring): workspaces carries no tenant_id
+    # and no RLS, so the invite's workspace row is readable before the GUC —
+    # a stale invite (workspace gone) 404s instead of minting an orphan
+    # membership. The token is server-signed, so tid is server-issued, never
+    # client input (hard rule 1).
+    await _workspace(session, tenant_id)
+    # 0016/signup mechanism: SET LOCAL app.tenant_id from the resolved tenant
+    # so the dup check and the membership INSERT pass user_memberships' FORCE
+    # RLS — the join transaction has no claims to derive the GUC from, and
+    # without it the INSERT 42501s (the defect this line fixes).
+    await session.execute(text(tenant_guc_sql(tenant_id)))
     res = await session.execute(
         select(User).where(
             ((User.phone == target) | (User.email == target)),

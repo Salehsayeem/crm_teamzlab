@@ -834,11 +834,9 @@ def test_row14_members_list_no_b_members(boot_app, caplog):  # noqa: F811  (impo
 
 def test_row14_members_role_404_byte_unchanged(boot_app, caplog):  # noqa: F811  (imported fixture, house pattern)
     """Cross-tenant negative: role change on B's membership -> 404 + row
-    byte-unchanged. NOTE (DEFECT-BE-001, ledgered by P4.2 and re-verified by
-    this suite): the members WRITE path runs on a bare no-GUC SessionLocal, so
-    under FORCE RLS every membership is invisible and this 404 holds for
-    cross-tenant AND own-tenant rows alike. The contract probes for the
-    write routes live in the two strict-xfail tests below this one."""
+    byte-unchanged. Post BE-FIX-2 the write routes ride tenant_session, so
+    the 404 comes from the RLS filter (A's GUC sees only A's rows) — the
+    own-tenant contract probes below run full-strength plain."""
     client, admin, ids = boot_app
     a, b_tid, b_uid = _two_tenants(admin, ids, caplog, client)
     b_mem = _membership_id(admin, b_tid, b_uid)
@@ -862,17 +860,6 @@ def test_row14_members_deactivate_404_byte_unchanged(boot_app, caplog):  # noqa:
     assert row_snapshot(admin, "user_memberships", b_mem) == before  # still active
 
 
-_XF_BE001 = (
-    "DEFECT-BE-001 (ledgered, backend frozen): the members write path runs on "
-    "a bare SessionLocal that never sets app.tenant_id, so under FORCE RLS its "
-    "membership SELECT sees zero rows even OWN-TENANT — 404 instead of the "
-    "200 contract. Strict xfail like P4.2's test_permission_matrix_e2e.py: "
-    "when the backend is fixed this probe PASSES and fails the suite loudly "
-    "until the marker is removed."
-)
-
-
-@pytest.mark.xfail(strict=True, reason=_XF_BE001)
 def test_row14_members_role_own_tenant_contract(boot_app, caplog):  # noqa: F811  (imported fixture, house pattern)
     """Positive control for the role route at FULL contract strength (200)."""
     client, admin, ids = boot_app
@@ -887,7 +874,6 @@ def test_row14_members_role_own_tenant_contract(boot_app, caplog):  # noqa: F811
     assert resp.status_code == 200, resp.text
 
 
-@pytest.mark.xfail(strict=True, reason=_XF_BE001)
 def test_row14_members_deactivate_own_tenant_contract(boot_app, caplog):  # noqa: F811  (imported fixture, house pattern)
     """Positive control for the deactivate route at FULL contract strength."""
     client, admin, ids = boot_app
