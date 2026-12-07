@@ -618,6 +618,65 @@
       "ERR_HTTP": "Something went wrong - please retry"
     }
   },
+  "today": {
+    "title": "Today",
+    "retry": "Retry",
+    "readOnly": "The Viewer role can't change tasks — ask your workspace Owner for access.",
+    "noPhone": "No phone number on the linked contact.",
+    "sections": {
+      "overdue": "Overdue",
+      "dueToday": "Due today"
+    },
+    "chips": {
+      "done": "Done",
+      "call": "Call",
+      "whatsapp": "WhatsApp"
+    },
+    "aria": {
+      "done": "Mark task done"
+    },
+    "empty": {
+      "title": "Nothing due today",
+      "body": "Tasks appear here when a contact or deal has a follow-up due. Plan the next ones from Contacts.",
+      "cta": "Open Contacts"
+    },
+    "toasts": {
+      "done": "Task done",
+      "callLogged": "Call logged"
+    },
+    "outcomes": {
+      "interested": "Interested",
+      "callback": "Asked to call back",
+      "no_answer": "No answer",
+      "not_interested": "Not interested",
+      "wrong_number": "Wrong number"
+    },
+    "callLog": {
+      "title": "Log the call",
+      "for": "About: {subject}",
+      "outcomeLabel": "Outcome",
+      "durationLabel": "Duration (optional)",
+      "notesLabel": "Notes (optional)",
+      "minutes": "{count} min",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "overlay": {
+      "close": "Close"
+    },
+    "errors": {
+      "ERR_FORBIDDEN": "You cannot change this task",
+      "ERR_NOT_FOUND": "Task not found",
+      "ERR_NOT_TASK": "Only tasks can be completed",
+      "ERR_VALIDATION": "Some input is invalid - please check",
+      "ERR_CONFLICT": "Conflict - please retry",
+      "ERR_CALL_FIELDS": "Duration and outcome apply to calls only",
+      "ERR_LINK_REQUIRED": "Link the call to a contact or a deal first",
+      "ERR_SERVER": "Something went wrong - please retry",
+      "ERR_NETWORK": "Network problem - check your connection and retry",
+      "ERR_HTTP": "Something went wrong - please retry"
+    }
+  },
   "toast": {
     "retry": "Retry",
     "dismiss": "Dismiss"
