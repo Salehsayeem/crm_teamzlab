@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+import jwt
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -100,7 +101,16 @@ async def invite(
 
 
 async def join(session: AsyncSession, token: str) -> dict[str, Any]:
-    claims = decode_invite_token(token)
+    try:
+        claims = decode_invite_token(token)
+    except jwt.ExpiredSignatureError as exc:
+        # expired = stale invite: same 404 class as the lookup miss below
+        # (BE-FIX-2 — no leak about which side of the invite went stale)
+        raise ApiError("ERR_NOT_FOUND", "invite not found", 404) from exc
+    except jwt.PyJWTError as exc:
+        # malformed/garbage signature is caller input -> validation envelope
+        # (pre-fix the PyJWTError escaped as a bare 500)
+        raise ApiError("ERR_VALIDATION", "invalid invite token", 400) from exc
     tenant_id = uuid.UUID(str(claims["tid"]))
     target = str(claims["target"])
     role = str(claims["role"])

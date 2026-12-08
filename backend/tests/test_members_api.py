@@ -22,7 +22,7 @@ def owner_client(monkeypatch):
     async def fake_invite(session, tid, target, role):
         return {"invite_token": "tok", "role": role}
 
-    async def fake_deactivate(session, tid, membership_id):
+    async def fake_deactivate(session, tid, membership_id, actor_id=None):
         return {"membership_id": str(membership_id), "deactivated": True}
 
     monkeypatch.setattr(members_mod.members_service, "invite", fake_invite)
@@ -57,7 +57,7 @@ def test_invite_as_member_is_403():
 def test_change_role_as_admin_is_403(monkeypatch):
     from app.api.v1 import members as members_mod
 
-    async def fake_change_role(session, tid, membership_id, new_role):
+    async def fake_change_role(session, tid, membership_id, new_role, actor_id=None):
         return {"membership_id": str(membership_id), "role": new_role}
 
     monkeypatch.setattr(members_mod.members_service, "change_role", fake_change_role)
