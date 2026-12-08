@@ -376,3 +376,190 @@ def test_cross_tenant_membership_id_is_404_and_untouched(
             text("SELECT role FROM user_memberships WHERE id = :m"), {"m": foreign_mid}
         ).scalar_one()
     assert role == "member"  # foreign row untouched
+
+
+# ---------------------------------------------------------------------------
+# T1 (P4.10 pull-forward): role whitelist on invite + role change, and the
+# owner-only owner-invite mint. Pre-fix InviteIn.role accepted any string, so
+# an ADMIN (members.invite = owner/admin in the FR-901 matrix) could mint an
+# owner-role invite whose join then trusted the token's role — an owner
+# membership created without ever touching the owner-only change_role guard.
+# Whitelist = the canonical set from app/core/permissions.py (ROLES).
+# ---------------------------------------------------------------------------
+
+ROLE_SUFFIX = {"owner": 1, "admin": 2, "member": 3, "viewer": 4}
+
+
+@contextmanager
+def _as_role(pg_engines, role: str):  # noqa: F811
+    """Seed all 3 SEEDED members (pro: no seat cap), real app acting as role."""
+    _seed(pg_engines, 3, plan="pro")
+    user = {"owner": OWNER, "admin": ADMIN}[role]
+    claims = TenantClaims(sub=uuid.UUID(user), tid=uuid.UUID(TENANT), role=role)
+    from app.main import app
+
+    app.dependency_overrides[get_claims] = lambda: claims
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_claims, None)
+
+
+def _membership_role_by_phone(pg_engines, phone: str) -> str:  # noqa: F811
+    admin, _app = pg_engines
+    with admin.begin() as conn:
+        return str(
+            conn.execute(
+                text(
+                    "SELECT m.role FROM user_memberships m "
+                    "JOIN users u ON u.id = m.user_id "
+                    "WHERE m.tenant_id = :t AND u.phone = :p"
+                ),
+                {"t": TENANT, "p": phone},
+            ).scalar_one()
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_role",
+    ["superadmin", "OWNER", "guest", ""],
+    ids=["typo-role", "uppercase", "unknown", "empty"],
+)
+def test_invite_rejects_non_whitelisted_role(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+    bad_role,
+):
+    # owner caller: isolates the VALUE check from the inviter-role restriction
+    with _as_role(pg_engines, "owner") as client:
+        resp = client.post(
+            "/api/v1/members/invite", json={"target": f"{PHONE_PREFIX}0201", "role": bad_role}
+        )
+    assert resp.status_code == 400, resp.text[:300]  # pre-fix: 200, token minted
+    assert resp.json()["error"]["code"] == "ERR_VALIDATION"
+
+
+def test_admin_cannot_mint_an_owner_invite(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+):
+    # THE exploit path: admin has members.invite, and the join trusted the
+    # token's role — pre-fix this mint returned 200 and the join created an
+    # owner membership, sidestepping the owner-only change_role guard.
+    with _as_role(pg_engines, "admin") as client:
+        resp = client.post(
+            "/api/v1/members/invite", json={"target": f"{PHONE_PREFIX}0202", "role": "owner"}
+        )
+    assert resp.status_code == 403, resp.text[:300]  # pre-fix: 200 + owner token
+    assert resp.json()["error"]["code"] == "ERR_FORBIDDEN"
+    assert resp.json()["error"]["message"] == "only the owner may mint an owner invite"
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["admin", "member", "viewer"],
+    ids=["admin-invite", "member-invite", "viewer-invite"],
+)
+def test_admin_can_mint_every_non_owner_role(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+    role,
+):
+    from app.core.security import decode_invite_token
+
+    target = f"{PHONE_PREFIX}020{ROLE_SUFFIX[role] + 4}"  # 0205-0207, off the owner tests
+    with _as_role(pg_engines, "admin") as client:
+        resp = client.post("/api/v1/members/invite", json={"target": target, "role": role})
+    assert resp.status_code == 200, resp.text[:300]
+    assert resp.json()["data"]["role"] == role
+    # the minted TOKEN carries exactly the requested role
+    assert decode_invite_token(resp.json()["data"]["invite_token"])["role"] == role
+
+
+def test_owner_mints_owner_invite_still_allowed(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+):
+    from app.core.security import decode_invite_token
+
+    with _as_role(pg_engines, "owner") as client:
+        resp = client.post(
+            "/api/v1/members/invite", json={"target": f"{PHONE_PREFIX}0208", "role": "owner"}
+        )
+    assert resp.status_code == 200, resp.text[:300]
+    assert decode_invite_token(resp.json()["data"]["invite_token"])["role"] == "owner"
+
+
+def test_invite_without_role_field_defaults_to_member(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+):
+    with _as_role(pg_engines, "owner") as client:
+        resp = client.post("/api/v1/members/invite", json={"target": f"{PHONE_PREFIX}0209"})
+    assert resp.status_code == 200, resp.text[:300]
+    assert resp.json()["data"]["role"] == "member"  # default unchanged by the fix
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["owner", "admin", "member", "viewer"],
+    ids=["join-owner", "join-admin", "join-member", "join-viewer"],
+)
+def test_join_creates_membership_with_the_invited_role(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+    role,
+):
+    target = f"{PHONE_PREFIX}030{ROLE_SUFFIX[role]}"
+    with _as_role(pg_engines, "owner") as client:
+        token = _invite_token(client, target, role)
+        resp = client.post("/api/v1/members/join", json={"token": token})
+        assert resp.status_code == 200, resp.text[:300]
+        assert resp.json()["data"]["role"] == role
+        items = _members(client)
+    assert {i["phone"]: i["role"] for i in items}[target] == role
+    # persisted role, not just the response echo (admin engine sees the row)
+    assert _membership_role_by_phone(pg_engines, target) == role
+
+
+def test_join_rejects_off_whitelist_role_in_signed_token(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+):
+    # a token validly signed but carrying a pre-fix / off-matrix role must not
+    # join (invite TTL is 72h — legacy tokens survive the deploy); pre-fix the
+    # DB check constraint surfaced this as a misleading 409 ERR_CONFLICT
+    from app.core.security import create_invite_token
+
+    legacy = create_invite_token(
+        tid=uuid.UUID(TENANT), role="superadmin", target=f"{PHONE_PREFIX}0305"
+    )
+    with _as_role(pg_engines, "owner") as client:
+        resp = client.post("/api/v1/members/join", json={"token": legacy})
+    assert resp.status_code == 400, resp.text[:300]
+    assert resp.json()["error"]["code"] == "ERR_VALIDATION"
+
+
+@pytest.mark.parametrize(
+    "bad_role",
+    ["superadmin", "OWNER", ""],
+    ids=["typo-role", "uppercase", "empty"],
+)
+def test_role_change_rejects_non_whitelisted_role(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+    bad_role,
+):
+    # F1: RoleIn shared the unvalidated-string gap; pre-fix a typo'd role hit
+    # the memberships CHECK constraint and surfaced as 409 ERR_CONFLICT
+    with _as_role(pg_engines, "owner") as client:
+        member_mid = _membership_id(pg_engines, MEMBER)
+        resp = client.patch(f"/api/v1/members/{member_mid}/role", json={"role": bad_role})
+    assert resp.status_code == 400, resp.text[:300]
+    assert resp.json()["error"]["code"] == "ERR_VALIDATION"
