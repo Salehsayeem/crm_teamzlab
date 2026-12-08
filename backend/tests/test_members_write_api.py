@@ -272,6 +272,63 @@ def test_join_token_for_missing_workspace_is_404(
     assert resp.json()["error"]["code"] == "ERR_NOT_FOUND"
 
 
+def _tampered(token: str) -> str:
+    """Flip one middle signature char (middle: always a used base64 bit)."""
+    head, body, sig = token.split(".")
+    i = len(sig) // 2
+    swap = "A" if sig[i] != "A" else "B"
+    return f"{head}.{body}.{sig[:i]}{swap}{sig[i + 1 :]}"
+
+
+# T2 (BE-SWEEP): the join path decodes the server-signed invite token —
+# decode failures used to escape as bare 500s. Malformed/tampered signatures
+# are caller input errors -> 400 ERR_VALIDATION; expired/missing-workspace
+# stay stale-token 404s (BE-FIX-2's deliberate indistinguishability).
+@pytest.mark.parametrize(
+    "token_kind,expected_status,expected_code",
+    [
+        ("valid", 200, None),
+        ("malformed", 400, "ERR_VALIDATION"),
+        ("tampered", 400, "ERR_VALIDATION"),
+        ("expired", 404, "ERR_NOT_FOUND"),
+        ("missing-workspace", 404, "ERR_NOT_FOUND"),
+    ],
+    ids=["valid-joins", "malformed-400", "tampered-400", "expired-404", "stale-workspace-404"],
+)
+def test_join_token_error_envelope(
+    api_env,  # noqa: F811
+    pg_engines,  # noqa: F811
+    _reset_overrides,  # noqa: F811
+    token_kind,
+    expected_status,
+    expected_code,
+):
+    from app.core.security import create_invite_token
+
+    with _as_owner(pg_engines, 3, plan="pro") as client:
+        if token_kind == "valid":
+            token = _invite_token(client, f"{PHONE_PREFIX}0110")
+        elif token_kind == "malformed":
+            token = "not-a-jwt-token"
+        elif token_kind == "tampered":
+            token = _tampered(_invite_token(client, f"{PHONE_PREFIX}0111"))
+        elif token_kind == "expired":
+            token = create_invite_token(
+                tid=uuid.UUID(TENANT),
+                role="member",
+                target=f"{PHONE_PREFIX}0112",
+                expires_in=-1,
+            )
+        else:  # missing-workspace: valid signature, tenant gone
+            token = create_invite_token(
+                tid=uuid.uuid4(), role="member", target=f"{PHONE_PREFIX}0113"
+            )
+        resp = client.post("/api/v1/members/join", json={"token": token})
+    assert resp.status_code == expected_status, resp.text[:300]
+    if expected_code is not None:
+        assert resp.json()["error"]["code"] == expected_code
+
+
 # ---------------------------------------------------------------------------
 # owner guards reachable + audit rows actually land (FR-905)
 # ---------------------------------------------------------------------------
@@ -296,10 +353,13 @@ def test_change_role_and_deactivate_commit_and_write_audit(
     assert len(role_rows) == 1
     assert str(role_rows[0]["entity_id"]) == member_mid
     assert role_rows[0]["diff"] == {"from": "member", "to": "admin"}
+    # T3 (BE-SWEEP): the acting owner's id threads through the route
+    assert str(role_rows[0]["actor_id"]) == OWNER
 
     deact_rows = _audit_rows(pg_engines, "member.deactivate")
     assert len(deact_rows) == 1
     assert deact_rows[0]["diff"] == {"role": "admin"}
+    assert str(deact_rows[0]["actor_id"]) == OWNER  # T3: claims.sub threaded
 
 
 def test_cross_tenant_membership_id_is_404_and_untouched(
