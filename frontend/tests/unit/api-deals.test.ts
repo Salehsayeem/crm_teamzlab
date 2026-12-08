@@ -7,6 +7,7 @@ vi.mock("@/lib/api/client", () => ({
 import { api } from "@/lib/api/client";
 import {
   createDeal,
+  getDealForPrefill,
   listDeals,
   updateDeal,
   type Deal,
@@ -147,6 +148,27 @@ describe("createDeal (POST /deals — empty-state 'first deal' path)", () => {
         expected_close_at: null,
       },
     });
+  });
+});
+
+describe("getDealForPrefill (?deal= contract — moved here from dues.ts in FE-FIX-5)", () => {
+  it("decodes the prefill fields on the literal path", async () => {
+    mockApi.GET.mockResolvedValue(
+      envelope({
+        id: "dl1",
+        title: "Bulk order",
+        value: "125000.55",
+        status: "won",
+        contact_id: "c1",
+      }),
+    );
+    const out = await getDealForPrefill("dl1");
+    expect(mockApi.GET).toHaveBeenCalledWith("/api/v1/deals/{deal_id}", {
+      params: { path: { deal_id: "dl1" } },
+    });
+    expect(out.ok && out.data.value).toBe("125000.55");
+    mockApi.GET.mockResolvedValue(errorEnvelope("ERR_NOT_FOUND", 404));
+    expect(await getDealForPrefill("zz")).toEqual({ ok: false, code: "ERR_NOT_FOUND" });
   });
 });
 

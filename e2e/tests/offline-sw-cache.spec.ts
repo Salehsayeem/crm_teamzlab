@@ -171,3 +171,55 @@ test("B4: auth/billing denylist — zero cache entries ever; offline billing err
   const offlineUrls = offlineScan.buckets.flatMap((b) => b.urls);
   expect(offlineUrls.some((u) => u.includes("/api/v1/auth/") || u.includes("/api/v1/billing/"))).toBe(false);
 });
+
+// FE-FIX-5 live proof (P4.6 §6.3's defect-class finding, fixed in the product
+// tree): /app/contacts is a URL-sync screen — on boot its effect
+// router.replace()s the CURRENT URL (§6 round-trip). Offline, next 15.1.3's
+// failed RSC fetch fell back to an MPA navigation (fetch-server-response.js
+// catch -> string flightData -> mpaNavigation -> window.location.replace)
+// that the SW answered from SHELL_CACHE, rebooting the page and re-firing
+// the effect — a same-URL reload loop observed live across a full 30s
+// window. This test was impossible pre-fix: the visited contacts URL is
+// exactly what looped (B1's /app/today has no URL-sync effect and never
+// looped). The anti-loop guard (lib/url-sync.ts) must keep the offline
+// reboot at EXACTLY one navigation.
+test("B5: offline reboot of a visited URL-sync screen is stable — no same-URL reload loop (FE-FIX-5)", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  // boot counter in sessionStorage: incremented per document init, survives
+  // same-tab reloads — the precise loop detector (framenavigated also fires
+  // for same-document replaceState, which is not a reload)
+  await page.addInitScript(() => {
+    sessionStorage.setItem("b5boots", String(Number(sessionStorage.getItem("b5boots") ?? "0") + 1));
+  });
+  await pinLocaleEn(page, OFFLINE_ORIGIN);
+  await page.goto("/app/today");
+  await expect(page).toHaveURL(/\/app\/today$/);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 10_000 })
+    .toBe(true);
+  // the URL-sync screen itself, under the controlling worker — its HTML is
+  // what lands in SHELL_CACHE for the offline reload below
+  await page.goto("/app/contacts");
+  await expect(page).toHaveURL(/\/app\/contacts$/);
+  await page.evaluate(() => sessionStorage.setItem("b5boots", "0")); // count from the reload only
+
+  await page.context().setOffline(true);
+  const navLog: string[] = [];
+  const onNavigate = (frame: { url(): string }): void => {
+    navLog.push(frame.url());
+  };
+  page.on("framenavigated", onNavigate);
+  await page.reload();
+  // the cached shell renders the screen (data-plane errors are in-place and
+  // irrelevant here — the toolbar is data-state independent)
+  await expect(page.getByLabel("Search contacts")).toBeVisible({ timeout: 30_000 });
+  // the old loop cycled in well under a second (SW-cached HTML); a 3s quiet
+  // window is the stability claim
+  await page.waitForTimeout(3_000);
+  page.off("framenavigated", onNavigate);
+  const boots = await page.evaluate(() => sessionStorage.getItem("b5boots"));
+  expect(boots, `document boots in the offline window (navs seen: ${navLog.join(" | ") || "none"})`).toBe("1");
+});

@@ -10,10 +10,20 @@ import { defineConfig } from "@playwright/test";
 //
 // Boot model (P4.3 §U3 / P4.1-wave2 §2 Windows recipe): backend native boot via
 // backend-server.py (BACKEND_PORT default 8000, OTP lines captured into
-// .backend.log), frontend `next build && next start` on :3001 — :3000 stays
+// .backend.log), frontend `next start` on :3001 — :3000 stays
 // the dev project's port (an unrelated app may hold it on dev machines).
 // CORS is widened for :3001 in THIS derived boot env only (backend/.env
 // untouched). Verify ports are free before booting; kill orphans after.
+//
+// FE-FIX-5 fix round 1 (controller ruling): the canonical entry is
+// `pnpm --dir e2e run test:offline`, which builds the frontend ONCE and then
+// runs the offline project as SEQUENTIAL invocations, each with a FRESH
+// backend boot — T5's per-user 60/min and the OTP 5/min/IP windows are
+// in-memory and reset per boot, and the chatty suite saturates a single
+// window mid-run (see task-fefix5-report.md §7). This config's frontend
+// webServer is therefore start-only: the build is owned by the npm script.
+// A direct `playwright test -c playwright.offline.config.ts` still works
+// against a prior build (next start fails fast without one).
 //
 // Projects: `p46-setup` signs ONE user up (OTP limiter budget: 2 of the
 // 5/min/IP hits) and saves the storageState; `offline` depends on it and runs
@@ -73,8 +83,7 @@ export default defineConfig({
     ...(withBackend
       ? [
           {
-            command:
-              "corepack pnpm --dir ../frontend build && corepack pnpm --dir ../frontend start",
+            command: "corepack pnpm --dir ../frontend start",
             url: "http://localhost:3001",
             reuseExistingServer: !process.env.CI,
             timeout: 600_000,

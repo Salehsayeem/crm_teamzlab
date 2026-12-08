@@ -179,30 +179,3 @@ export async function addPayment(
     return { ok: false, code: "ERR_NETWORK" };
   }
 }
-
-/**
- * GET /deals/{deal_id} — ONLY the ?deal= prefill for /app/dues/new (P3.9's
- * won-sheet destination). Lives here, not lib/api/deals.ts, because P3.9 owns
- * that module in a parallel branch (2026-12-07 fanout discipline); move it
- * there in the sweep once both land. Shape per deals_service._deal_dict.
- */
-export type DealPrefill = {
-  id: string;
-  title: string;
-  value: string;
-  status: string;
-  contact_id: string | null;
-};
-
-export async function getDealForPrefill(
-  dealId: string,
-): Promise<ApiResult<DealPrefill>> {
-  try {
-    const { data, error, response } = await api.GET("/api/v1/deals/{deal_id}", {
-      params: { path: { deal_id: dealId } },
-    });
-    return decode(response, data, error);
-  } catch {
-    return { ok: false, code: "ERR_NETWORK" };
-  }
-}
