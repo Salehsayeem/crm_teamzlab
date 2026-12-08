@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import ROLES
 from app.core.responses import ApiError, ok
 from app.core.tenant import TenantClaims, get_claims, tenant_session
 from app.db.session import SessionLocal
@@ -40,6 +41,13 @@ def _require_role(claims: TenantClaims, allowed: set[str]) -> None:
         raise ApiError("ERR_FORBIDDEN", "insufficient role", 403)
 
 
+def _require_valid_role(role: str) -> None:
+    # T1 (P4.10): roles hit the join/role-change paths as trusted values —
+    # anything off the FR-901 set is caller error, not a conflict
+    if role not in ROLES:
+        raise ApiError("ERR_VALIDATION", "invalid role", 400)
+
+
 @router.post("/invite")
 async def invite(
     body: InviteIn,
@@ -47,6 +55,11 @@ async def invite(
     session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner", "admin"})
+    _require_valid_role(body.role)
+    # T1: the join trusts the token's role, so an admin minting an owner-role
+    # invite would create an owner membership around the owner-only role change
+    if body.role == "owner" and claims.role != "owner":
+        raise ApiError("ERR_FORBIDDEN", "only the owner may mint an owner invite", 403)
     data = await members_service.invite(session, claims.tid, body.target, body.role)
     return ok(data)
 
@@ -80,6 +93,7 @@ async def change_role(
     session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner"})
+    _require_valid_role(body.role)  # T1/F1: same gap as InviteIn.role
     data = await members_service.change_role(
         session, claims.tid, membership_id, body.role, actor_id=claims.sub
     )
