@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Btn, EmptyState, SkeletonRows } from "@/components/features/contacts/ui";
+import { Btn, EmptyState } from "@/components/ui";
+import { SkeletonRows } from "@/components/features/contacts/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { SettingsIcon } from "@/components/shell/icons";
 import { listMembers, type MemberRow } from "@/lib/api/directory";
@@ -122,7 +123,7 @@ function MembersContainer() {
       {list.isError ? (
         (() => {
           const code = list.error instanceof Error ? list.error.message : "ERR_HTTP";
-          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} />;
+          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} ask="admin" />;
           return (
             <StateError
               message={codeText(code)}
@@ -188,6 +189,6 @@ export default function MembersView() {
   const role = useSessionStore((s) => s.user?.role ?? null);
   const aff = settingsAffordances(role);
   // §2 page-entry gate (client mirror): member/viewer never fetch.
-  if (!aff.tabs.includes("members")) return <PermissionDenied code="ERR_FORBIDDEN" />;
+  if (!aff.tabs.includes("members")) return <PermissionDenied code="ERR_FORBIDDEN" ask="admin" />;
   return <MembersContainer />;
 }

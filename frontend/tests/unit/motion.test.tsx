@@ -79,4 +79,11 @@ describe("Sheet (§5 bottom sheet)", () => {
     expect(html).toContain("translateY(100%)");
     expect(html).toContain("content");
   });
+
+  it("P3.17: label passthrough names the dialog wrapper (§5)", () => {
+    const html = renderToStaticMarkup(
+      <Sheet open label="Call log">content</Sheet>,
+    );
+    expect(html).toContain('aria-label="Call log"');
+  });
 });

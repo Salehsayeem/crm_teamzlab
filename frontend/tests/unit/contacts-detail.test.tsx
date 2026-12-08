@@ -49,7 +49,7 @@ function clientWith(): QueryClient {
 function renderDetail(qc: QueryClient): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <ContactDetail id={ID} />
       </NextIntlClientProvider>
     </QueryClientProvider>,

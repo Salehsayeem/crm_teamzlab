@@ -10,6 +10,7 @@ import {
   paymentFailureSurface,
   paymentFormReducer,
   receiptErrorKey,
+  receiptSizeLabel,
   validateMoneyAmount,
 } from "@/components/features/dues/model";
 import type { DuesRow } from "@/lib/api/dues";
@@ -262,5 +263,21 @@ describe("formatMoney passthrough — wire strings render paisa-exact (P4.3 duty
         formatMoney(amount, { locale: locale as "bn" | "en", numerals: "latin" }),
       ).toBe(expected);
     }
+  });
+});
+
+describe("receiptSizeLabel: numerals-aware size label (P3.17 numerals sweep)", () => {
+  it.each([
+    { bytes: 1_572_864, locale: "en", numerals: "latin", want: "1.5 MB" },
+    { bytes: 1_572_864, locale: "bn", numerals: "bengali", want: "১.৫ MB" },
+    { bytes: 512_000, locale: "bn", numerals: "bengali", want: "৫০০ KB" },
+    { bytes: 512_000, locale: "en", numerals: "latin", want: "500 KB" },
+  ])("formats $bytes bytes as $want", ({ bytes, locale, numerals, want }) => {
+    expect(
+      receiptSizeLabel(bytes, {
+        locale: locale as "bn" | "en",
+        numerals: numerals as "bengali" | "latin",
+      }),
+    ).toBe(want);
   });
 });

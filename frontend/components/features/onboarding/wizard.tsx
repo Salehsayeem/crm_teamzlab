@@ -7,10 +7,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import SubmitButton from "@/components/auth/submit-button";
 import TextField from "@/components/auth/text-field";
-import ErrorToast, {
-  onboardingErrorText,
-  type ToastState,
-} from "@/components/features/onboarding/toast";
+import { onboardingErrorText } from "./error-copy";
+import { useToast } from "@/components/shell/toast";
 import { AnimatePresence, Fade, Press } from "@/components/motion";
 import {
   createContact,
@@ -78,7 +76,7 @@ export default function OnboardingWizard() {
   const [contactsRunning, setContactsRunning] = useState(false);
   const [invite, setInvite] = useState<InviteResult | null>(null);
   const [finishing, setFinishing] = useState(false);
-  const [toast, setToast] = useState<ToastState>(null);
+  const toast = useToast();
 
   const answers = { language, businessType };
   const showPipelineSkeleton = useDelayedShow(pipelinePhase === "loading");
@@ -94,7 +92,7 @@ export default function OnboardingWizard() {
   });
 
   function showError(code: string, retry?: () => void) {
-    setToast({ code, retry });
+    toast.show({ kind: "error", message: onboardingErrorText(t, code), retry });
   }
 
   function advance() {
@@ -169,7 +167,10 @@ export default function OnboardingWizard() {
       className="mx-auto mt-4 w-full max-w-md rounded-md border border-border bg-surface-1 p-6 md:mt-8"
     >
       <p className="text-xs font-medium text-ink-muted">
-        {t("stepCounter", { current: stepIndex + 1, total: ONBOARDING_STEPS.length })}
+        {t("stepCounter", {
+          current: number(stepIndex + 1),
+          total: number(ONBOARDING_STEPS.length),
+        })}
       </p>
       <h1 id="onboarding-title" className="mt-1 text-xl font-semibold text-ink">
         {t(`steps.${step}`)}
@@ -240,7 +241,7 @@ export default function OnboardingWizard() {
                       </ol>
                     </div>
                     <p className="mt-2 text-sm text-ink-muted">
-                      {t("pipeline.created", { name: pipeline.name, count: pipeline.stages.length })}
+                      {t("pipeline.created", { name: pipeline.name, count: number(pipeline.stages.length) })}
                     </p>
                   </>
                 )}
@@ -256,7 +257,7 @@ export default function OnboardingWizard() {
                       onClick={() => void runDemoContacts()}
                       className="mt-3 flex h-11 w-full items-center justify-center rounded-sm bg-brand px-4 text-base font-medium text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                     >
-                      {t("contacts.demoCta", { count: DEMO_CONTACTS.length })}
+                      {t("contacts.demoCta", { count: number(DEMO_CONTACTS.length) })}
                     </Press>
                     <Press
                       type="button"
@@ -381,7 +382,6 @@ export default function OnboardingWizard() {
           </Press>
         )}
       </div>
-      <ErrorToast toast={toast} onDismiss={() => setToast(null)} />
     </section>
   );
 }

@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Btn, EmptyState, SkeletonRows } from "@/components/features/contacts/ui";
+import { Btn, EmptyState } from "@/components/ui";
+import { SkeletonRows } from "@/components/features/contacts/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { ReportsIcon } from "@/components/shell/icons";
 import {
@@ -17,6 +18,7 @@ import {
 import type { Locale } from "@/lib/format";
 import { useSessionStore } from "@/lib/session";
 import { useDelayedShow } from "@/lib/use-delayed-show";
+import { useFormatters } from "@/lib/use-formatters";
 import { settingsAffordances } from "./roles";
 import { StateError } from "./ui";
 import { formatDateTime } from "@/lib/format";
@@ -88,6 +90,7 @@ function AuditContainer() {
     terr.has(code) ? terr(code) : terr("ERR_HTTP");
   const queryClient = useQueryClient();
   const locale = useLocale() as Locale;
+  const { number } = useFormatters();
   const [action, setAction] = useState("");
 
   const list = useInfiniteQuery({
@@ -135,7 +138,7 @@ function AuditContainer() {
       {list.isError ? (
         (() => {
           const code = list.error instanceof Error ? list.error.message : "ERR_HTTP";
-          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} />;
+          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} ask="owner" />;
           return (
             <StateError
               message={codeText(code)}
@@ -171,7 +174,7 @@ function AuditContainer() {
       ) : (
         <>
           <p className="text-xs text-ink-muted">
-            {t("loadedCount", { count: rows.length })}
+            {t("loadedCount", { count: number(rows.length) })}
           </p>
           <AuditTable items={rows} locale={locale} />
           {list.hasNextPage ? (
@@ -195,6 +198,6 @@ export default function AuditView() {
   const role = useSessionStore((s) => s.user?.role ?? null);
   const aff = settingsAffordances(role);
   // §2 page-entry gate (client mirror): only the Owner fetches.
-  if (!aff.tabs.includes("audit")) return <PermissionDenied code="ERR_FORBIDDEN" />;
+  if (!aff.tabs.includes("audit")) return <PermissionDenied code="ERR_FORBIDDEN" ask="owner" />;
   return <AuditContainer />;
 }

@@ -19,7 +19,8 @@ import { initialMoveState, reduceMove } from "./move-machine";
 import { DealFilterBar } from "./filter-bar";
 import { KanbanView } from "./kanban-view";
 import { DealsTable } from "./list-view";
-import Overlay, { LostDialogBody, WonSheetBody } from "./overlays";
+import Dialog from "@/components/ui";
+import { LostDialogBody, WonSheetBody } from "./overlays";
 import DealForm from "./deal-form";
 import { BoardIcon, ListIcon, PlusIcon } from "./icons";
 import { TextInput } from "./fields";
@@ -448,7 +449,7 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
       )}
 
       {/* Won-confirm sheet (FR-307). Close/cancel = revert (nothing sent yet). */}
-      <Overlay open={overlay?.kind === "won"} onClose={() => dispatchMove({ type: "CANCEL_OVERLAY" })} title={t("won.title")}>
+      <Dialog open={overlay?.kind === "won"} onClose={() => dispatchMove({ type: "CANCEL_OVERLAY" })} title={t("won.title")} closeLabel={t("overlay.close")}>
         {overlay?.kind === "won" && handoff ? (
           <WonSheetBody
             titleText={overlayDeal?.title ?? ""}
@@ -464,10 +465,10 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
             onCancel={() => dispatchMove({ type: "CANCEL_OVERLAY" })}
           />
         ) : null}
-      </Overlay>
+      </Dialog>
 
       {/* Lost-reason dialog (FR-306): backdrop/Esc CANCELS the drop and reverts. */}
-      <Overlay open={overlay?.kind === "lost"} onClose={() => dispatchMove({ type: "CANCEL_OVERLAY" })} title={t("lost.title")}>
+      <Dialog open={overlay?.kind === "lost"} onClose={() => dispatchMove({ type: "CANCEL_OVERLAY" })} title={t("lost.title")} closeLabel={t("overlay.close")}>
         {overlay?.kind === "lost" ? (
           <LostDialogBody
             dealTitle={overlayDeal?.title ?? ""}
@@ -479,10 +480,10 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
             onCancel={() => dispatchMove({ type: "CANCEL_OVERLAY" })}
           />
         ) : null}
-      </Overlay>
+      </Dialog>
 
       {/* New-deal dialog (empty-state path, <=5 visible fields). */}
-      <Overlay open={newOpen} onClose={() => setNewOpen(false)} title={t("dealForm.title")}>
+      <Dialog open={newOpen} onClose={() => setNewOpen(false)} title={t("dealForm.title")} closeLabel={t("overlay.close")}>
         <DealForm
           pipelineId={pipelineId}
           stages={pipeline?.stages ?? []}
@@ -492,10 +493,10 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
             toast.show({ kind: "success", message: t("toasts.created") });
           }}
         />
-      </Overlay>
+      </Dialog>
 
       {/* Save-view dialog. */}
-      <Overlay open={saveViewOpen} onClose={() => setSaveViewOpen(false)} title={t("views.saveTitle")}>
+      <Dialog open={saveViewOpen} onClose={() => setSaveViewOpen(false)} title={t("views.saveTitle")} closeLabel={t("overlay.close")}>
         <div className="flex flex-col gap-3">
           <TextInput
             htmlFor="deal-view-name"
@@ -515,7 +516,7 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
             </button>
           </div>
         </div>
-      </Overlay>
+      </Dialog>
     </div>
   );
 }

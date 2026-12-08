@@ -21,13 +21,14 @@ import {
 } from "@/lib/api/inbox";
 import { affordancesFor } from "./affordances";
 import CaptureDialog from "./capture-dialog";
-import Dialog, { useIsDesktop } from "./dialog";
+import Dialog, { useIsDesktop } from "@/components/ui";
 import { Press } from "@/components/motion";
 import ErrorBanner from "./error-banner";
 import { CheckIcon, InboxIcon, XCircleIcon } from "./icons";
 import { INBOX_TABS, removeEntry, triageErrorKind } from "./model";
 import ThreadPanel from "./thread-panel";
-import { Btn, EmptyState, SkeletonRows } from "./ui";
+import { Btn, EmptyState } from "@/components/ui";
+import { SkeletonRows } from "./ui";
 
 /**
  * /app/inbox (P3.13, 02_AppFlow §2): lead-inbox triage (FR-305/FR-501) +
@@ -254,7 +255,7 @@ export default function InboxView() {
       ) : null}
       <Dialog
         open={mobileOpen && selected !== null && !isDesktop}
-        title={dialogTitle}
+        title={dialogTitle} closeLabel={t("dialog.close")}
         onClose={() => { setMobileOpen(false); }}
       >
         {selected ? <ThreadPanel entry={selected} canSend={aff.canSend} chromeless /> : null}

@@ -38,7 +38,7 @@ const tmsg = (id: string, direction: string, body: string): ThreadPage["items"][
 
 function intl(node: React.ReactElement): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
       {node}
     </NextIntlClientProvider>,
   );

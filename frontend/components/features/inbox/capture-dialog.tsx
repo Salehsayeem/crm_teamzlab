@@ -5,9 +5,9 @@ import { useState } from "react";
 import type { ApiResult, ConvertResult, InboxEntry } from "@/lib/api/inbox";
 import { NAME_MAX } from "@/lib/api/inbox";
 import { convertName, triageErrorKind } from "./model";
-import Dialog from "./dialog";
+import Dialog from "@/components/ui";
 import ErrorBanner from "./error-banner";
-import { Btn } from "./ui";
+import { Btn } from "@/components/ui";
 
 /**
  * Capture-to-deal dialog (FR-503, 02_AppFlow §3): opens from the triage chip
@@ -55,7 +55,7 @@ export default function CaptureDialog({
     : t("noSuggestionHint");
 
   return (
-    <Dialog open onClose={onClose} title={t("title")}>
+    <Dialog open onClose={onClose} title={t("title")} closeLabel={t("close")}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

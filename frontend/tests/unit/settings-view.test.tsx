@@ -42,7 +42,7 @@ function render(node: ReactElement, messages: object = en): string {
     defaultOptions: { queries: { retry: false } },
   });
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={messages as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={messages as never}>
       <QueryClientProvider client={client}>{node}</QueryClientProvider>
     </NextIntlClientProvider>,
   );

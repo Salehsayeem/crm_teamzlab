@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Badge, Btn } from "@/components/features/contacts/ui";
+import { Badge, Btn } from "@/components/ui";
 import type { MemberRow } from "@/lib/api/directory";
 import { SETTINGS_ROLES } from "@/lib/api/settings";
 import { formatDate } from "./ui";

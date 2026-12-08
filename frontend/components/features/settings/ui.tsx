@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import ErrorBanner from "@/components/auth/error-banner";
-import { Btn } from "@/components/features/contacts/ui";
+import { Btn } from "@/components/ui";
 
 /**
  * Shared presentational bits for the settings tabs (P3.14). Date-time

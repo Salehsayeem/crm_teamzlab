@@ -91,7 +91,7 @@ function renderWith(
   messages: object = en,
 ): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={messages as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={messages as never}>
       <QueryClientProvider client={clientWith(seeds)}>
         {node}
       </QueryClientProvider>
@@ -191,7 +191,7 @@ describe("§4 states", () => {
       fetchStatus: "idle",
     });
     let html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <QueryClientProvider client={qc}>
           <TodayScreen />
         </QueryClientProvider>
@@ -205,7 +205,7 @@ describe("§4 states", () => {
       fetchStatus: "idle",
     });
     html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <QueryClientProvider client={qc}>
           <TodayScreen />
         </QueryClientProvider>

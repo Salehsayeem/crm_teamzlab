@@ -27,7 +27,7 @@ import en from "@/messages/en.json";
 function renderMoreSheet(role: string): string {
   const { sheet } = splitNav(role);
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en}>
       <MoreSheet open entries={sheet} role={role} onDismiss={() => {}} />
     </NextIntlClientProvider>,
   );
