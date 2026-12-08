@@ -177,6 +177,8 @@ Priority legend: **M** = Must (MVP), **S** = Should (v1.1), **C** = Could (later
 | NFR-09 | Observability | Error tracking (Sentry), uptime checks, audit trail (FR-905) |
 | NFR-10 | Rate limits | API: 60 req/min/user; WhatsApp send limited by Meta tiers; export ≤ 10k rows/request |
 
+> Measured baseline (P4.6, 2026-12-08): app LCP **1,243 ms** on `/app` (dashboard, production build, Pixel-5 descriptor, CDP-emulated 3G Fast — 150 ms RTT / 1.6 Mbps down / 750 Kbps up — plus 4× CPU throttle, Playwright PerformanceObserver; budget 2,500 ms). Gate lives at `e2e/tests/lcp-budget.spec.ts`; re-baseline on stack upgrades per the validate-then-rebaseline pattern.
+
 ## 6. External Interfaces
 
 1. **WhatsApp Cloud API** (Meta) — webhooks inbound, template messages outbound; token per workspace.
