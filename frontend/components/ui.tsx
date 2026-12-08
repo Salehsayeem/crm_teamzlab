@@ -156,6 +156,27 @@ export function SkeletonBlock({ className }: { className?: string }) {
   );
 }
 
+/** Shape-matched table-row skeleton (§4/§5: pulse, no text, >300ms only). */
+export function SkeletonRows({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {Array.from({ length: rows }, (_, i) => (
+        <div
+          key={i}
+          aria-hidden="true"
+          className="flex items-center gap-3 rounded-sm border border-border bg-surface-1 p-3"
+        >
+          <SkeletonBlock className="h-4 w-4" />
+          <SkeletonBlock className="h-4 w-40" />
+          <SkeletonBlock className="h-4 w-32" />
+          <SkeletonBlock className="h-4 flex-1" />
+          <SkeletonBlock className="h-4 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ dialog */
 
 export function useIsDesktop() {

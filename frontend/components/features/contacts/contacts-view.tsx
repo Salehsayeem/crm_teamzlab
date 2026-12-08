@@ -31,7 +31,7 @@ import ImportWizard, { saveBlob } from "./import-wizard";
 import { SelectField, TextInput } from "./fields";
 import { InboxIcon, PlusIcon, SearchIcon } from "./icons";
 import { Badge, Btn, EmptyState } from "@/components/ui";
-import { SkeletonRows } from "./ui";
+import { SkeletonRows } from "@/components/ui";
 import Dialog from "@/components/ui";
 import { ToastProvider, useToast } from "@/components/shell/toast";
 

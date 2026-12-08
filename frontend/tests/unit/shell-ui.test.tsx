@@ -5,6 +5,7 @@ import AppGuard, {
   guardRedirect,
   loginRedirectPath,
 } from "@/components/shell/app-guard";
+import RoleGate from "@/components/shell/role-gate";
 import Dialog from "@/components/ui";
 import OfflineBanner from "@/components/shell/offline-banner";
 import PermissionDenied from "@/components/shell/permission-denied";
@@ -84,6 +85,45 @@ describe("PermissionDenied (02_AppFlow §4 shared 403 panel)", () => {
     seedSession("test-token", "ghost");
     const html = render(<PermissionDenied code="ERR_FORBIDDEN" />);
     expect(html).toContain("Unknown role");
+  });
+});
+
+describe("RoleGate (P3.17 fix round 1: client mirror for server pages)", () => {
+  it("member/viewer deep links hit the denied panel naming an Admin (I1)", () => {
+    seedSession("test-token", "member");
+    const html = render(
+      <RoleGate navKey="reports" ask="admin">
+        <p>secret reports</p>
+      </RoleGate>,
+    );
+    expect(html).toContain("Permission needed");
+    expect(html).toContain("Ask an Admin");
+    expect(html).toContain("ERR_FORBIDDEN");
+    expect(html).not.toContain("secret reports");
+  });
+
+  it("owner/admin renders the gated children", () => {
+    seedSession("test-token", "owner");
+    expect(
+      renderToStaticMarkup(
+        <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Dhaka">
+          <RoleGate navKey="reports" ask="admin">
+            <p>reports shell</p>
+          </RoleGate>
+        </NextIntlClientProvider>,
+      ),
+    ).toContain("reports shell");
+  });
+
+  it("null role is deny-by-default — denied panel, never the children", () => {
+    seedSession(null);
+    const html = render(
+      <RoleGate navKey="reports" ask="admin">
+        <p>hidden</p>
+      </RoleGate>,
+    );
+    expect(html).toContain("Permission needed");
+    expect(html).not.toContain("hidden");
   });
 });
 

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Btn, EmptyState } from "@/components/ui";
-import { SkeletonRows } from "@/components/features/contacts/ui";
+import { SkeletonRows } from "@/components/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { SettingsIcon } from "@/components/shell/icons";
 import { listMembers, type MemberRow } from "@/lib/api/directory";

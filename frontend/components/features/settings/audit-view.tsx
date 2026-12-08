@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Btn, EmptyState } from "@/components/ui";
-import { SkeletonRows } from "@/components/features/contacts/ui";
+import { SkeletonRows } from "@/components/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { ReportsIcon } from "@/components/shell/icons";
 import {
