@@ -31,7 +31,8 @@ import {
   usageState,
   type MarkError,
 } from "./model";
-import { Badge, Btn, EmptyState, ErrorNote, SkeletonBlock } from "./ui";
+import { Badge, Btn, EmptyState, SkeletonBlock } from "@/components/ui";
+import { ErrorNote } from "./ui";
 
 /**
  * P3.15 Billing (02_AppFlow §2: /app/settings/billing, Owner only). Server
@@ -177,7 +178,7 @@ export default function BillingView() {
     const code = sub.error.message; // queryFn throws the ApiResult code
     // 403 → the one shared denied panel (02_AppFlow §4); never client-derived
     if (code === "ERR_FORBIDDEN") {
-      return <PermissionDenied code={code} />;
+      return <PermissionDenied code={code} ask="owner" />;
     }
     return (
       <div className="mx-auto w-full max-w-2xl p-4 md:p-6">

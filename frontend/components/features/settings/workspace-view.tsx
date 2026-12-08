@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Btn, SkeletonBlock } from "@/components/features/contacts/ui";
+import { Btn, SkeletonBlock } from "@/components/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { getWorkspace, type Workspace } from "@/lib/api/onboarding";
 import { patchWorkspaceName } from "@/lib/api/settings";
@@ -163,7 +163,7 @@ function WorkspaceContainer() {
       {list.isError ? (
         (() => {
           const code = list.error instanceof Error ? list.error.message : "ERR_HTTP";
-          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} />;
+          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} ask="admin" />;
           return (
             <StateError
               message={codeText(code)}
@@ -212,6 +212,6 @@ export default function WorkspaceView() {
   const role = useSessionStore((s) => s.user?.role ?? null);
   const aff = settingsAffordances(role);
   // §2 page-entry gate (client mirror): member/viewer never fetch.
-  if (!aff.tabs.includes("workspace")) return <PermissionDenied code="ERR_FORBIDDEN" />;
+  if (!aff.tabs.includes("workspace")) return <PermissionDenied code="ERR_FORBIDDEN" ask="admin" />;
   return <WorkspaceContainer />;
 }

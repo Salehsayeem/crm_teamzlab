@@ -141,9 +141,8 @@ async def export_contacts(
     cursor: str | None = None,
 ) -> Response:
     _gate(claims, "contacts.read")
-    # TODO(audit): `export.run` audit event lands with P2.15 (FR-905).
     csv_text, next_cursor = await contacts_service.export_page(
-        session, claims.tid, limit=limit, cursor=cursor
+        session, claims.tid, limit=limit, cursor=cursor, actor_id=claims.sub
     )
     headers = {"X-Next-Cursor": next_cursor} if next_cursor else {}
     # file downloads are the one envelope exception — the CSV body is the payload
@@ -191,7 +190,11 @@ async def delete_contact(
     contact_id: uuid.UUID, claims: Claims, session: Session
 ) -> dict[str, Any]:
     _gate(claims, "contacts.write")
-    return ok(await contacts_service.soft_delete_contact(session, claims.tid, contact_id))
+    return ok(
+        await contacts_service.soft_delete_contact(
+            session, claims.tid, contact_id, actor_id=claims.sub
+        )
+    )
 
 
 @router.post("/contacts/bulk")

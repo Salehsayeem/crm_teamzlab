@@ -9,8 +9,8 @@ import ContactsView, {
   filtersToSearchParams,
 } from "@/components/features/contacts/contacts-view";
 import { affordancesFor } from "@/components/features/contacts/affordances";
-import { Badge, EmptyState } from "@/components/features/contacts/ui";
-import { ToastList } from "@/components/features/contacts/toast";
+import { Badge, EmptyState } from "@/components/ui";
+import { ToastList } from "@/components/shell/toast";
 import {
   initialWizardState,
   splitJobErrors,
@@ -32,7 +32,7 @@ vi.mock("next/navigation", () => ({
 
 function render(node: ReactElement, messages: object = en): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={messages as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={messages as never}>
       {node}
     </NextIntlClientProvider>,
   );
@@ -187,7 +187,7 @@ describe("ContactsView default-export mount (FE-1 provider placement)", () => {
     });
     return renderToStaticMarkup(
       <QueryClientProvider client={qc}>
-        <NextIntlClientProvider locale="en" messages={en as never}>
+        <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
           <ContactsView />
         </NextIntlClientProvider>
       </QueryClientProvider>,

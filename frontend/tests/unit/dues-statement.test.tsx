@@ -65,7 +65,7 @@ function clientWith(): QueryClient {
 function renderStatement(qc: QueryClient): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <StatementView id={ID} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -80,7 +80,7 @@ function renderFormWithOverpay(): string {
     { type: "SAVE_FAILED", code: "ERR_OVERPAY" },
   );
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
       <PaymentForm duesId={ID} balance="124999.45" onSaved={() => undefined} initialState={seeded} />
     </NextIntlClientProvider>,
   );
@@ -139,7 +139,7 @@ describe("payment form ERR_OVERPAY mapping (static render of the reducer state)"
       { type: "UPLOAD_FAILED", code: "ERR_MIME" },
     );
     const html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <PaymentForm duesId={ID} balance="124999.45" onSaved={() => undefined} initialState={seeded} />
       </NextIntlClientProvider>,
     );

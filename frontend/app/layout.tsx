@@ -43,7 +43,11 @@ export default async function RootLayout({
       >
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <SessionBridge />
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider
+          locale={locale}
+          messages={messages}
+          timeZone="Asia/Dhaka"
+        >
           {children}
         </NextIntlClientProvider>
       </body>

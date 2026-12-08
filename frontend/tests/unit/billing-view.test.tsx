@@ -79,6 +79,7 @@ function renderBilling(
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <NextIntlClientProvider
+        timeZone="Asia/Dhaka"
         locale={locale}
         messages={(locale === "bn" ? bn : en) as never}
       >
@@ -264,7 +265,7 @@ describe("checkout honesty (stub URL never rendered as success)", () => {
   it("panel renders pending + not-live copy, never the stub URL", () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={clientWith()}>
-        <NextIntlClientProvider locale="en" messages={en as never}>
+        <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
           <CheckoutPanel result={result} />
         </NextIntlClientProvider>
       </QueryClientProvider>,
@@ -278,7 +279,7 @@ describe("checkout honesty (stub URL never rendered as success)", () => {
   it("bn panel: pending copy + Bengali money, still no stub URL", () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={clientWith()}>
-        <NextIntlClientProvider locale="bn" messages={bn as never}>
+        <NextIntlClientProvider locale="bn" timeZone="Asia/Dhaka" messages={bn as never}>
           <CheckoutPanel result={result} />
         </NextIntlClientProvider>
       </QueryClientProvider>,

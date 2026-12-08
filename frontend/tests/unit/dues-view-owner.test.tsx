@@ -47,7 +47,7 @@ function renderOwnerDashboard(): string {
   qc.setQueryData(["contacts", "names"], []);
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <DuesView />
       </NextIntlClientProvider>
     </QueryClientProvider>,

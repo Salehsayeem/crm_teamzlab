@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import Dialog from "@/components/features/contacts/dialog";
-import { Btn } from "@/components/features/contacts/ui";
+import Dialog from "@/components/ui";
+import { Btn } from "@/components/ui";
 import type { MemberRow } from "@/lib/api/directory";
 import { SETTINGS_ROLES, type SettingsRole } from "@/lib/api/settings";
 import { normalizeTarget } from "@/lib/validation";
@@ -46,7 +46,7 @@ export function InviteDialog({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={t("inviteTitle")}>
+    <Dialog open={open} onClose={onClose} title={t("inviteTitle")} closeLabel={t("close")}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -121,7 +121,7 @@ export function RoleDialog({
   const [role, setRole] = useState<SettingsRole>("member");
 
   return (
-    <Dialog open={open} onClose={onClose} title={t("roleChangeTitle")}>
+    <Dialog open={open} onClose={onClose} title={t("roleChangeTitle")} closeLabel={t("close")}>
       <div className="flex flex-col gap-3">
         {error ? <StateError message={error} /> : null}
         <p className="text-sm text-ink-muted">
@@ -178,7 +178,7 @@ export function DeactivateDialog({
   const [typed, setTyped] = useState("");
 
   return (
-    <Dialog open={open} onClose={onClose} title={t("deactivateTitle")} backdropCloses={false}>
+    <Dialog open={open} onClose={onClose} title={t("deactivateTitle")} closeLabel={t("close")} backdropCloses={false}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -236,7 +236,7 @@ export function InviteTokenCard({
   }
 
   return (
-    <Dialog open onClose={onClose} title={t("tokenTitle")}>
+    <Dialog open onClose={onClose} title={t("tokenTitle")} closeLabel={t("close")}>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-muted">{t("tokenBody")}</p>
         <code className="break-all rounded-sm border border-border bg-surface-2 p-3 font-mono text-xs text-ink">

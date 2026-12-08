@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { ToastProvider, useToast } from "@/components/shell/toast";
-import { completeActivity, listToday, type TodayItem } from "@/lib/api/activities";
+import { completeActivity, listToday, undoActivity, type TodayItem } from "@/lib/api/activities";
 import { getContact } from "@/lib/api/contacts";
 import { getDeal } from "@/lib/api/deals";
 import { useSessionStore } from "@/lib/session";
@@ -68,11 +68,33 @@ function TodayScreenInner() {
       const res = await completeActivity(p.id);
       if (!alive) return;
       if (res.ok) {
+        // Capture the undo source BEFORE the commit clears the pending: the
+        // snapshot holds the item at its exact pre-removal position (§3).
+        const item = p.snapshot.find((i) => i.id === p.id);
+        const index = p.snapshot.findIndex((i) => i.id === p.id);
         dispatchDone({ type: "COMMITTED", id: p.id });
         // Queued offline (P3.16): the removal stands (flush replays later);
         // NO "done" toast yet — the shell banner owns the queued announcement.
         if ("queued" in res) return;
-        toast.show({ kind: "success", message: t("toasts.done") });
+        const undo = () => {
+          void (async () => {
+            const r = await undoActivity(p.id);
+            if (r.ok) {
+              dispatchDone({ type: "UNDO", item: item as TodayItem, index });
+            } else {
+              toast.show({
+                kind: "error",
+                message: codeText(r.code),
+                retry: undo,
+              });
+            }
+          })();
+        };
+        toast.show({
+          kind: "success",
+          message: t("toasts.done"),
+          action: { label: t("toasts.undo"), onAction: undo },
+        });
       } else {
         dispatchDone({ type: "FAILED", code: res.code });
       }

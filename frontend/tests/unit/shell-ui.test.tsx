@@ -5,8 +5,11 @@ import AppGuard, {
   guardRedirect,
   loginRedirectPath,
 } from "@/components/shell/app-guard";
+import RoleGate from "@/components/shell/role-gate";
+import Dialog from "@/components/ui";
 import OfflineBanner from "@/components/shell/offline-banner";
 import PermissionDenied from "@/components/shell/permission-denied";
+import { ToastList } from "@/components/shell/toast";
 import en from "@/messages/en.json";
 import type { ReactElement } from "react";
 
@@ -41,7 +44,7 @@ vi.mock("next/navigation", () => ({
 
 function render(node: ReactElement): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en}>
       {node}
     </NextIntlClientProvider>,
   );
@@ -61,14 +64,108 @@ describe("PermissionDenied (02_AppFlow §4 shared 403 panel)", () => {
     const html = render(<PermissionDenied code="ERR_FORBIDDEN" />);
     expect(html).toContain("Permission needed");
     expect(html).toContain("Member");
-    expect(html).toContain("Ask your workspace Owner");
+    // P3.17: member/viewer surfaces ask the member context (workspace Admin).
+    expect(html).toContain("Ask your workspace Admin");
     expect(html).toContain("ERR_FORBIDDEN");
+  });
+
+  it("names the lowest role holding the permission (ruled ask map)", () => {
+    seedSession("test-token", "member");
+    // owner-only surface → Owner
+    expect(render(<PermissionDenied code="ERR_FORBIDDEN" ask="owner" />)).toContain(
+      "Ask your workspace Owner",
+    );
+    // admin-reachable → an Admin
+    expect(render(<PermissionDenied code="ERR_FORBIDDEN" ask="admin" />)).toContain(
+      "Ask an Admin",
+    );
   });
 
   it("degrades unknown roles to the fallback label", () => {
     seedSession("test-token", "ghost");
     const html = render(<PermissionDenied code="ERR_FORBIDDEN" />);
     expect(html).toContain("Unknown role");
+  });
+});
+
+describe("RoleGate (P3.17 fix round 1: client mirror for server pages)", () => {
+  it("member/viewer deep links hit the denied panel naming an Admin (I1)", () => {
+    seedSession("test-token", "member");
+    const html = render(
+      <RoleGate navKey="reports" ask="admin">
+        <p>secret reports</p>
+      </RoleGate>,
+    );
+    expect(html).toContain("Permission needed");
+    expect(html).toContain("Ask an Admin");
+    expect(html).toContain("ERR_FORBIDDEN");
+    expect(html).not.toContain("secret reports");
+  });
+
+  it("owner/admin renders the gated children", () => {
+    seedSession("test-token", "owner");
+    expect(
+      renderToStaticMarkup(
+        <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Dhaka">
+          <RoleGate navKey="reports" ask="admin">
+            <p>reports shell</p>
+          </RoleGate>
+        </NextIntlClientProvider>,
+      ),
+    ).toContain("reports shell");
+  });
+
+  it("null role is deny-by-default — denied panel, never the children", () => {
+    seedSession(null);
+    const html = render(
+      <RoleGate navKey="reports" ask="admin">
+        <p>hidden</p>
+      </RoleGate>,
+    );
+    expect(html).toContain("Permission needed");
+    expect(html).not.toContain("hidden");
+  });
+});
+
+describe("ToastList (the ONE shared §5 toast; P3.17 unified surface)", () => {
+  it("renders error Retry (persistent) and success with a transient undo action", () => {
+    const html = render(
+      <ToastList
+        toasts={[
+          { id: 1, kind: "error", message: "boom", retry: () => {} },
+          { id: 2, kind: "success", message: "done", action: { label: "Undo", onAction: () => {} } },
+        ]}
+        onDismiss={() => {}}
+      />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Retry");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Undo");
+  });
+});
+
+describe("Dialog (the ONE shared §5 modal/bottom-sheet host; P3.17 kit)", () => {
+  it("renders a named dialog with a labelled close button", () => {
+    const html = renderToStaticMarkup(
+      <Dialog open onClose={() => {}} title="Edit contact" closeLabel="Close">
+        <p>body</p>
+      </Dialog>,
+    );
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-label="Edit contact"');
+    expect(html).toContain('aria-label="Close"');
+    expect(html).toContain("body");
+  });
+
+  it("closed (mobile branch, pre-hydration) renders nothing", () => {
+    expect(
+      renderToStaticMarkup(
+        <Dialog open={false} onClose={() => {}} title="x" closeLabel="Close">
+          <p>y</p>
+        </Dialog>,
+      ),
+    ).toBe("");
   });
 });
 

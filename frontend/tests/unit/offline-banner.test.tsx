@@ -22,7 +22,7 @@ const input = (over: Partial<BannerInput>): BannerInput => ({ ...base, ...over }
 
 function render(input: BannerInput, locale: "bn" | "en" = "en"): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale={locale} messages={(locale === "bn" ? bn : en) as never}>
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Dhaka" messages={(locale === "bn" ? bn : en) as never}>
       <OfflineBanner input={input} />
     </NextIntlClientProvider>,
   );

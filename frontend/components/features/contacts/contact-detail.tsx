@@ -22,7 +22,6 @@ import { useDelayedShow } from "@/lib/use-delayed-show";
 import { useFormatters } from "@/lib/use-formatters";
 import { affordancesFor } from "./affordances";
 import ContactForm from "./contact-form";
-import Dialog from "./dialog";
 import {
   ActivityIcon,
   BackIcon,
@@ -33,9 +32,10 @@ import {
   TrashIcon,
   type BikriIcon,
 } from "./icons";
-import { Badge, Btn, EmptyState, SkeletonBlock } from "./ui";
+import { Badge, Btn, EmptyState, SkeletonBlock } from "@/components/ui";
 import { TextInput } from "./fields";
-import { ToastProvider, useToast } from "./toast";
+import { ToastProvider, useToast } from "@/components/shell/toast";
+import Dialog from "@/components/ui";
 import { accumulateTimeline, timelineMoney } from "./timeline-model";
 import type { TimelineItem } from "@/lib/api/contacts";
 
@@ -419,7 +419,7 @@ function ContactDetailInner({ id }: { id: string }) {
         )}
       </section>
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} title={t("form.editTitle")}>
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} title={t("form.editTitle")} closeLabel={t("dialog.close")}>
         <ContactForm
           contact={c}
           onSaved={() => {
@@ -433,6 +433,7 @@ function ContactDetailInner({ id }: { id: string }) {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title={t("detail.deleteTitle")}
+        closeLabel={t("dialog.close")}
         backdropCloses={false}
       >
         <div className="flex flex-col gap-3">

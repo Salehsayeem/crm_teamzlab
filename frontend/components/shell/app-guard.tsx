@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useSessionStore } from "@/lib/session";
+import { useSessionHydrated } from "@/lib/use-session-hydrated";
 
 export function loginRedirectPath(pathname: string): string {
   return `/login?next=${encodeURIComponent(pathname)}`;
@@ -28,18 +29,6 @@ export function guardRedirect({
 }): string | null {
   if (!hydrated) return null; // pre-hydration: token unknown — never bounce
   return token ? null : loginRedirectPath(pathname);
-}
-
-function useSessionHydrated(): boolean {
-  // Deterministic false first value (SSR + hydration render agree); the mount
-  // effect re-syncs with persist.hasHydrated() and, if hydration was still in
-  // flight, onFinishHydration flips it — one extra tick at most.
-  const [hasHydrated, setHasHydrated] = useState(false);
-  useEffect(() => {
-    setHasHydrated(useSessionStore.persist.hasHydrated());
-    return useSessionStore.persist.onFinishHydration(() => setHasHydrated(true));
-  }, []);
-  return hasHydrated;
 }
 
 export default function AppGuard({ children }: { children: ReactNode }) {

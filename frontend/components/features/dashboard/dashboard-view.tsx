@@ -212,7 +212,7 @@ function DashboardScreen() {
                   type="button"
                   aria-pressed={id === selectedId}
                   onClick={() => setRequestedId(id)}
-                  className={`h-8 rounded-sm px-2 text-xs font-medium transition-colors duration-(--dur-fast) ${
+                  className={`h-11 rounded-sm px-3 text-xs font-medium transition-colors duration-(--dur-fast) ${
                     id === selectedId
                       ? "bg-brand-soft text-brand-soft-text"
                       : "text-ink-muted hover:bg-surface-2 hover:text-ink"

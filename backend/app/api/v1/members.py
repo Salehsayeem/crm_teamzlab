@@ -81,7 +81,7 @@ async def change_role(
 ) -> dict[str, Any]:
     _require_role(claims, {"owner"})
     data = await members_service.change_role(
-        session, claims.tid, membership_id, body.role
+        session, claims.tid, membership_id, body.role, actor_id=claims.sub
     )
     return ok(data)
 
@@ -93,5 +93,7 @@ async def deactivate(
     session: Annotated[AsyncSession, Depends(tenant_session)],
 ) -> dict[str, Any]:
     _require_role(claims, {"owner", "admin"})
-    data = await members_service.deactivate(session, claims.tid, membership_id)
+    data = await members_service.deactivate(
+        session, claims.tid, membership_id, actor_id=claims.sub
+    )
     return ok(data)

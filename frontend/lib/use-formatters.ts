@@ -17,6 +17,8 @@ export function useFormatters() {
   return useMemo(() => {
     const numerals = resolveNumerals(stored, locale);
     return {
+      /** The bound {locale, numerals} — for pure-model helpers that take opts. */
+      opts: { locale, numerals },
       money: (value: NumericInput) => formatMoney(value, { locale, numerals }),
       number: (value: NumericInput) => formatNumber(value, { locale, numerals }),
     };

@@ -1,4 +1,5 @@
 import type { AgingBucket, DuesRow } from "@/lib/api/dues";
+import { formatNumber } from "@/lib/format";
 
 /**
  * Dues pure model (P3.12) — the money-law helpers the screens bind to, all
@@ -208,8 +209,11 @@ export function paymentFormReducer(
 /* ------------------------------------------------------------- receipt meta */
 
 /** Human receipt size via the numerals formatter (display-only, not money). */
-export function receiptSizeLabel(sizeBytes: number): string {
+export function receiptSizeLabel(
+  sizeBytes: number,
+  opts: { locale: "bn" | "en"; numerals: "bengali" | "latin" },
+): string {
   return sizeBytes >= 1_048_576
-    ? `${(sizeBytes / 1_048_576).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
+    ? `${formatNumber(Number((sizeBytes / 1_048_576).toFixed(1)), opts)} MB`
+    : `${formatNumber(Math.max(1, Math.round(sizeBytes / 1024)), opts)} KB`;
 }

@@ -11,7 +11,8 @@ import PermissionDenied from "@/components/shell/permission-denied";
 import { useFormatters } from "@/lib/use-formatters";
 import { validateMoneyAmount } from "./model";
 import { SelectField, TextInput } from "./fields";
-import { Badge, Btn, ErrorBanner } from "./ui";
+import { Badge, Btn } from "@/components/ui";
+import { ErrorBanner } from "./ui";
 
 const PICKER_PAGE_LIMIT = 25;
 
@@ -163,7 +164,7 @@ export default function DuesCreateView() {
       : undefined;
 
   if (denied) {
-    return <PermissionDenied code="ERR_FORBIDDEN" />;
+    return <PermissionDenied code="ERR_FORBIDDEN" ask="admin" />;
   }
 
   return (

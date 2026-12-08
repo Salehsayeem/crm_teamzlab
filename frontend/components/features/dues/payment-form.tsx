@@ -14,7 +14,8 @@ import {
   validateMoneyAmount,
 } from "./model";
 import { ReceiptIcon } from "./icons";
-import { Btn, ErrorBanner } from "./ui";
+import { Btn } from "@/components/ui";
+import { ErrorBanner } from "./ui";
 
 /**
  * Payment entry (FR-602, 02_AppFlow §3 — exactly 5 visible fields at the §5
@@ -42,7 +43,7 @@ export default function PaymentForm({
   const tc = useTranslations("dues");
   const terr = useTranslations("dues.errors");
   const codeText = (code: string) => (terr.has(code) ? terr(code) : terr("ERR_HTTP"));
-  const { money } = useFormatters();
+  const { money, opts } = useFormatters();
   const [state, dispatch] = useReducer(paymentFormReducer, initialState);
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -183,7 +184,7 @@ export default function PaymentForm({
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
             <ReceiptIcon className="h-4 w-4" />
             <span className="min-w-0 truncate">
-              {state.receipt.name} · {receiptSizeLabel(state.receipt.sizeBytes)}
+              {state.receipt.name} · {receiptSizeLabel(state.receipt.sizeBytes, opts)}
             </span>
             <button
               type="button"

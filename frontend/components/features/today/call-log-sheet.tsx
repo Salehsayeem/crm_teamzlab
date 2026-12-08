@@ -6,7 +6,7 @@ import { logCall, validateCallLog, type Activity, type TodayItem } from "@/lib/a
 import { useFormatters } from "@/lib/use-formatters";
 import { Press } from "@/components/motion";
 import { useToast } from "@/components/shell/toast";
-import Overlay from "./overlay";
+import Dialog from "@/components/ui";
 import { CALL_DURATIONS_SEC, CALL_OUTCOMES } from "./model";
 
 /**
@@ -89,7 +89,7 @@ export default function CallLogSheet({
   }
 
   return (
-    <Overlay open onClose={onClose} title={t("callLog.title")}>
+    <Dialog open onClose={onClose} title={t("callLog.title")} closeLabel={t("overlay.close")}>
       <div className="flex flex-col gap-4 pt-1">
         <p className="text-sm text-ink-muted">{t("callLog.for", { subject: item.subject })}</p>
         <div>
@@ -157,7 +157,7 @@ export default function CallLogSheet({
             </Press>
         </div>
       </div>
-    </Overlay>
+    </Dialog>
   );
 }
 

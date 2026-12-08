@@ -18,8 +18,12 @@ import type { TodayItem } from "@/lib/api/activities";
  *                reinsert by index (the order is the server's, not
  *                re-derivable by sort) — + a persistent mapped toast with
  *                Retry (403 viewer / 409 not-a-task / network all land here).
- *   RETRY      → re-apply from the CURRENT list (or drop the toast when the
- *                row is gone — SYNC refreshes instead).
+ *   RETRY      → re-apply from the CURRENT list (or drop the toast action
+ *                when the row is gone — SYNC refreshes instead).
+ *   UNDO       → P3.17: the success toast's undo action — the committed item
+ *                reinserts at its pre-removal position (host fired POST
+ *                /undo first; idempotent noop when already open). Noop while
+ *                a pending exists or the item is already back in the list.
  *   SYNC       → adopt server truth only while idle (a pending/reverted
  *                list wins).
  */
@@ -49,6 +53,7 @@ export type DoneEvent =
   | { type: "COMMITTED"; id: string }
   | { type: "FAILED"; code: string }
   | { type: "RETRY" }
+  | { type: "UNDO"; item: TodayItem; index: number }
   | { type: "DISMISS_TOAST" }
   | { type: "SYNC"; items: TodayItem[] };
 
@@ -116,6 +121,14 @@ export function reduceDone(state: DoneState, event: DoneEvent): DoneState {
     }
     case "DISMISS_TOAST":
       return state.toast ? { ...state, toast: null } : state;
+    case "UNDO": {
+      if (state.pending) return state; // an in-flight move wins
+      if (state.items.some((i) => i.id === event.item.id)) return state;
+      const items = [...state.items];
+      const index = Math.min(Math.max(event.index, 0), items.length);
+      items.splice(index, 0, event.item);
+      return { ...state, items };
+    }
     case "SYNC":
       return state.pending ? state : { ...state, items: event.items };
     default:

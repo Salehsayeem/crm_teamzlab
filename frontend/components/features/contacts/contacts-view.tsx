@@ -30,9 +30,10 @@ import ContactForm from "./contact-form";
 import ImportWizard, { saveBlob } from "./import-wizard";
 import { SelectField, TextInput } from "./fields";
 import { InboxIcon, PlusIcon, SearchIcon } from "./icons";
-import { Badge, Btn, EmptyState, SkeletonRows } from "./ui";
-import Dialog from "./dialog";
-import { ToastProvider, useToast } from "./toast";
+import { Badge, Btn, EmptyState } from "@/components/ui";
+import { SkeletonRows } from "@/components/ui";
+import Dialog from "@/components/ui";
+import { ToastProvider, useToast } from "@/components/shell/toast";
 
 /**
  * /app/contacts list screen (P3.8, 02_AppFlow §2): table with search +
@@ -500,7 +501,7 @@ function ContactsViewInner() {
           </>
         )}
 
-        <Dialog open={newOpen} onClose={() => setNewOpen(false)} title={t("form.createTitle")}>
+        <Dialog open={newOpen} onClose={() => setNewOpen(false)} title={t("form.createTitle")} closeLabel={t("dialog.close")}>
           <ContactForm
             onSaved={() => {
               setNewOpen(false);
@@ -514,7 +515,7 @@ function ContactsViewInner() {
           onClose={() => setWizardOpen(false)}
           onImported={() => void queryClient.invalidateQueries({ queryKey: ["contacts"] })}
         />
-        <Dialog open={saveViewOpen} onClose={() => setSaveViewOpen(false)} title={t("views.saveTitle")}>
+        <Dialog open={saveViewOpen} onClose={() => setSaveViewOpen(false)} title={t("views.saveTitle")} closeLabel={t("dialog.close")}>
           <div className="flex flex-col gap-3">
             <TextInput
               htmlFor="view-name"
@@ -531,7 +532,7 @@ function ContactsViewInner() {
             </div>
           </div>
         </Dialog>
-        <Dialog open={assignOpen} onClose={() => setAssignOpen(false)} title={t("bulk.assignTitle")}>
+        <Dialog open={assignOpen} onClose={() => setAssignOpen(false)} title={t("bulk.assignTitle")} closeLabel={t("dialog.close")}>
           <div className="flex flex-col gap-3">
             {memberById.size > 0 ? (
               <SelectField
@@ -564,7 +565,7 @@ function ContactsViewInner() {
             </div>
           </div>
         </Dialog>
-        <Dialog open={tagOpen} onClose={() => setTagOpen(false)} title={t("bulk.tagTitle")}>
+        <Dialog open={tagOpen} onClose={() => setTagOpen(false)} title={t("bulk.tagTitle")} closeLabel={t("dialog.close")}>
           <div className="flex flex-col gap-3">
             <TextInput
               htmlFor="bulk-tags"
@@ -592,7 +593,7 @@ function ContactsViewInner() {
         <Dialog
           open={deleteOpen}
           onClose={() => setDeleteOpen(false)}
-          title={t("bulk.deleteTitle")}
+          title={t("bulk.deleteTitle")} closeLabel={t("dialog.close")}
           backdropCloses={false}
         >
           <div className="flex flex-col gap-3">

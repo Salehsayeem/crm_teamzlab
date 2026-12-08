@@ -17,7 +17,8 @@ import { agingBadgeVariant, bucketLabelKey } from "./model";
 import { BackIcon } from "./icons";
 import PaymentForm from "./payment-form";
 import { statusBadgeVariant } from "./dues-view";
-import { Badge, Btn, ErrorBanner, SkeletonRows } from "./ui";
+import { Badge, Btn } from "@/components/ui";
+import { ErrorBanner, SkeletonRows } from "./ui";
 
 /**
  * /app/dues/[id] statement (FR-601/602, 02_AppFlow §2): account header +
@@ -106,7 +107,7 @@ export default function StatementView({ id }: { id: string }) {
       {statement.isError ? (
         (() => {
           const code = statement.error instanceof Error ? statement.error.message : "ERR_HTTP";
-          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} />;
+          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} ask="admin" />;
           return (
             <ErrorBanner message={codeText(code)} retryLabel={terr("retry")} onRetry={refresh} />
           );

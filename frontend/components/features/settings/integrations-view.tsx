@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Badge } from "@/components/features/contacts/ui";
+import { Badge } from "@/components/ui";
 import PermissionDenied from "@/components/shell/permission-denied";
 import { useSessionStore } from "@/lib/session";
 import { settingsAffordances } from "./roles";
@@ -19,7 +19,7 @@ export default function IntegrationsView() {
   const aff = settingsAffordances(role);
   // §2 page-entry gate (client mirror).
   if (!aff.tabs.includes("integrations")) {
-    return <PermissionDenied code="ERR_FORBIDDEN" />;
+    return <PermissionDenied code="ERR_FORBIDDEN" ask="admin" />;
   }
   return (
     <div className="flex flex-col gap-4">

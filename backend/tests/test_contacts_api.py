@@ -561,6 +561,46 @@ def test_db_bulk_actions_via_api(pg_engines, crm_seeded, async_app_engine):  # n
     asyncio.run(engine.dispose())
 
 
+def test_db_delete_contact_writes_audit_actor(pg_engines, crm_seeded, async_app_engine):  # noqa: F811
+    """T3 (BE-SWEEP): DELETE /contacts/{id} lands contact.delete with
+    actor_id = claims.sub (pre-fix the route never passed it — actor NULL)."""
+    admin, app_engine = pg_engines
+    url = app_engine.url.render_as_string(hide_password=False)
+
+    async def seed(session):
+        return await contacts_service.create_contact(session, TID, {"name": "AuditMe"}, UID)
+
+    c = async_app_engine(TENANT_A, seed)
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    engine = create_async_engine(url)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def scoped_session():
+        async with maker() as session:
+            async with session.begin():
+                await session.execute(text(tenant_guc_sql(TID)))
+                yield session
+
+    app = _build_app()
+    app.dependency_overrides[get_claims] = lambda: TenantClaims(sub=UID, tid=TID, role="owner")
+    app.dependency_overrides[tenant_session] = scoped_session
+    with TestClient(app) as client:
+        resp = client.delete(f"/api/v1/contacts/{c['id']}")
+        assert resp.status_code == 200, resp.text[:300]
+
+    with admin.connect() as conn:
+        row = conn.execute(
+            text("SELECT action, actor_id, entity_id FROM audit_logs WHERE entity_id = :c"),
+            {"c": c["id"]},
+        ).one()
+    assert row[0] == "contact.delete"
+    assert str(row[1]) == USER  # claims.sub threaded through the route (T3)
+    assert str(row[2]) == c["id"]
+    asyncio.run(engine.dispose())
+
+
 def test_db_run_import_job(pg_engines, crm_seeded):  # noqa: F811
     admin, app_engine = pg_engines
     job_id = "44444444-4444-4444-8444-444444444444"
