@@ -17,6 +17,7 @@ import { kanbanAffordancesFor } from "./affordances";
 import { buildDuesHandoff } from "./dues-handoff";
 import { initialMoveState, reduceMove } from "./move-machine";
 import { DealFilterBar } from "./filter-bar";
+import { isNoopNavigation } from "@/lib/url-sync";
 import { KanbanView } from "./kanban-view";
 import { DealsTable } from "./list-view";
 import Dialog from "@/components/ui";
@@ -126,7 +127,11 @@ function KanbanScreenInner({ pipelineId }: { pipelineId: string }) {
     const qs = sp.toString();
     const view = listView ? "list" : "";
     const viewQs = view ? `${qs ? `${qs}&` : ""}view=${view}` : qs;
-    router.replace(viewQs ? `/app/pipeline/${pipelineId}?${viewQs}` : `/app/pipeline/${pipelineId}`, { scroll: false });
+    const target = viewQs
+      ? `/app/pipeline/${pipelineId}?${viewQs}`
+      : `/app/pipeline/${pipelineId}`;
+    if (isNoopNavigation(target, window.location)) return;
+    router.replace(target, { scroll: false });
   }, [filters, listView, pipelineId, router]);
 
   const pipelines = useQuery({

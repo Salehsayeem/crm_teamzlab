@@ -133,6 +133,30 @@ export async function getDeal(dealId: string): Promise<ApiResult<Deal>> {
   }
 }
 
+/** deals_service._deal_dict subset the ?deal= prefill of /app/dues/new reads
+ * (P3.9's won-sheet destination; P3.12 sweep-leftover moved from dues.ts). */
+export type DealPrefill = {
+  id: string;
+  title: string;
+  value: string;
+  status: string;
+  contact_id: string | null;
+};
+
+/** GET /deals/{deal_id} — ONLY the ?deal= prefill for /app/dues/new. */
+export async function getDealForPrefill(
+  dealId: string,
+): Promise<ApiResult<DealPrefill>> {
+  try {
+    const { data, error, response } = await api.GET("/api/v1/deals/{deal_id}", {
+      params: { path: { deal_id: dealId } },
+    });
+    return decode(response, data, error);
+  } catch {
+    return { ok: false, code: "ERR_NETWORK" };
+  }
+}
+
 /** PATCH /deals/{deal_id} — body carries only the intended keys (extra=forbid). */
 export async function updateDeal(
   dealId: string,

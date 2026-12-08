@@ -23,6 +23,7 @@ import {
   viewQueryToFilter,
 } from "@/lib/api/views";
 import { useSessionStore } from "@/lib/session";
+import { isNoopNavigation } from "@/lib/url-sync";
 import { useDelayedShow } from "@/lib/use-delayed-show";
 import { useFormatters } from "@/lib/use-formatters";
 import { affordancesFor } from "./affordances";
@@ -97,7 +98,9 @@ function ContactsViewInner() {
   useEffect(() => {
     const sp = filtersToSearchParams({ ...filters, query: debouncedQuery });
     const qs = sp.toString();
-    router.replace(qs ? `/app/contacts?${qs}` : "/app/contacts", { scroll: false });
+    const target = qs ? `/app/contacts?${qs}` : "/app/contacts";
+    if (isNoopNavigation(target, window.location)) return;
+    router.replace(target, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- debouncedQuery intentionally stands in for filters.query
   }, [debouncedQuery, filters.owner_id, filters.tag, router]);
 

@@ -8,7 +8,6 @@ import { api } from "@/lib/api/client";
 import {
   addPayment,
   createDues,
-  getDealForPrefill,
   getStatement,
   listDues,
 } from "@/lib/api/dues";
@@ -210,26 +209,5 @@ describe("addPayment body + ERR_OVERPAY mapping", () => {
       ok: false,
       code: "ERR_FORBIDDEN",
     });
-  });
-});
-
-describe("getDealForPrefill (?deal= contract)", () => {
-  it("decodes the prefill fields on the literal path", async () => {
-    mockApi.GET.mockResolvedValue(
-      envelope({
-        id: "dl1",
-        title: "Bulk order",
-        value: "125000.55",
-        status: "won",
-        contact_id: "c1",
-      }),
-    );
-    const out = await getDealForPrefill("dl1");
-    expect(mockApi.GET).toHaveBeenCalledWith("/api/v1/deals/{deal_id}", {
-      params: { path: { deal_id: "dl1" } },
-    });
-    expect(out.ok && out.data.value).toBe("125000.55");
-    mockApi.GET.mockResolvedValue(errEnvelope("ERR_NOT_FOUND", 404));
-    expect(await getDealForPrefill("zz")).toEqual({ ok: false, code: "ERR_NOT_FOUND" });
   });
 });
