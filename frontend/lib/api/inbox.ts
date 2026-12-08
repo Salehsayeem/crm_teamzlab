@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/client";
+import { readQueued, type ApiQueued } from "@/lib/api/queue-fetch";
 
 /**
  * Inbox + outbound-message contract (FR-501–503, P3.13) over the frozen
@@ -167,11 +168,13 @@ export async function dismissEntry(
 /**
  * POST /messages/send — the thread reply path. An empty/blank body is
  * refused here without hitting the API (backend 400 ERR_VALIDATION).
+ * Offline (P3.16 queue) resolves as the typed queued envelope — the
+ * composer keeps the text; the shell banner owns the queued state.
  */
 export async function sendInboxMessage(input: {
   contactId: string;
   body: string;
-}): Promise<ApiResult<SendResult>> {
+}): Promise<ApiResult<SendResult> | ApiQueued> {
   const body = input.body.trim();
   if (body.length < BODY_MIN || body.length > BODY_MAX) {
     return { ok: false, code: "ERR_VALIDATION" };
@@ -180,6 +183,8 @@ export async function sendInboxMessage(input: {
     const { data, error, response } = await api.POST("/api/v1/messages/send", {
       body: { contact_id: input.contactId, body },
     });
+    const queued = readQueued(data);
+    if (queued) return { ok: true, queued };
     return decode(response, data, error);
   } catch {
     return { ok: false, code: "ERR_NETWORK" };

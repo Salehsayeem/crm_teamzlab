@@ -128,7 +128,9 @@ def _event_dict(row: AuditLog) -> dict[str, Any]:
         "entity": row.entity,
         "entity_id": str(row.entity_id) if row.entity_id else None,
         "diff": row.diff,
-        "ip": row.ip,
+        # inet columns come back as ipaddress objects under psycopg3 — the
+        # envelope must hand Pydantic a str or serialization 500s
+        "ip": str(row.ip) if row.ip else None,
         "created_at": row.created_at.isoformat(),
     }
 

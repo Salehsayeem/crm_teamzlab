@@ -69,6 +69,9 @@ function TodayScreenInner() {
       if (!alive) return;
       if (res.ok) {
         dispatchDone({ type: "COMMITTED", id: p.id });
+        // Queued offline (P3.16): the removal stands (flush replays later);
+        // NO "done" toast yet — the shell banner owns the queued announcement.
+        if ("queued" in res) return;
         toast.show({ kind: "success", message: t("toasts.done") });
       } else {
         dispatchDone({ type: "FAILED", code: res.code });

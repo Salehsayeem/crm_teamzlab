@@ -226,3 +226,48 @@ def test_since_composes_with_action_filter_and_paging(
     data = resp.json()["data"]
     assert len(data["items"]) == 2
     assert data["next_cursor"] is not None  # keyset pagination intact
+
+
+# ---------------------------------------------------------------------------
+# BE-FIX-3: audit_logs.ip is an inet column — psycopg3 hands back
+# ipaddress.IPv4Address/IPv6Address objects, and the serializer must convert
+# them to str before the envelope hits Pydantic (real-IP rows 500'd before
+# the fix; the rest of this file only ever seeds NULL ips and masked it)
+# ---------------------------------------------------------------------------
+
+
+def _seed_ip_events(pg_engines):  # noqa: F811
+    admin, _app = pg_engines
+    with admin.begin() as conn:
+        conn.execute(text("DELETE FROM audit_logs"))
+        conn.execute(
+            text(
+                "INSERT INTO workspaces (id, name) VALUES (:a, 'A') "
+                "ON CONFLICT (id) DO NOTHING"
+            ),
+            {"a": TENANT_A},
+        )
+        for act, ip, ts in [
+            ("login.v4", "203.0.113.7", "2026-12-01 10:00:00+00"),
+            ("login.v6", "2001:db8::1", "2026-12-01 11:00:00+00"),
+            ("contact.delete", None, "2026-12-01 12:00:00+00"),  # null-ip path
+        ]:
+            conn.execute(
+                text(
+                    "INSERT INTO audit_logs (id, tenant_id, action, ip, created_at) "
+                    "VALUES (gen_random_uuid(), :a, :act, :ip, :ts)"
+                ),
+                {"a": TENANT_A, "act": act, "ip": ip, "ts": ts},
+            )
+
+
+def test_real_ip_rows_serialize_as_strings(
+    api_env, pg_engines, _reset_overrides  # noqa: F811
+):
+    _seed_ip_events(pg_engines)
+    resp = _client_for("owner").get("/api/v1/audit")
+    assert resp.status_code == 200
+    by_action = {i["action"]: i["ip"] for i in resp.json()["data"]["items"]}
+    assert by_action["login.v4"] == "203.0.113.7"
+    assert by_action["login.v6"] == "2001:db8::1"
+    assert by_action["contact.delete"] is None

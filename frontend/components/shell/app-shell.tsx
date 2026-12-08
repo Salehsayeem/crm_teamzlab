@@ -10,7 +10,8 @@ import AppGuard from "./app-guard";
 import { CollapseIcon, ExpandIcon, MoreIcon, NAV_ICONS } from "./icons";
 import MoreSheet from "./more-sheet";
 import { isActiveEntry, splitNav, type NavEntry } from "./nav";
-import OfflineBanner, { useOffline } from "./offline-banner";
+import InstallPrompt from "./install-prompt";
+import OfflineBanner from "./offline-banner";
 import ShellHeader from "./shell-header";
 
 /**
@@ -27,7 +28,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const role = useSessionStore((s) => s.user?.role ?? null);
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const offline = useOffline();
   const { tabs, sheet } = splitNav(role);
   const active = [...tabs, ...sheet].find((e) => isActiveEntry(e, pathname, role));
 
@@ -122,7 +122,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <ShellHeader title={active ? t(`nav.${active.key}`) : APP_NAME} />
-          <OfflineBanner offline={offline} />
+          <OfflineBanner />
+          <InstallPrompt />
           <main className="flex-1 p-6 pb-24 lg:pb-6">{children}</main>
 
           {/* Mobile/tablet bottom tabs (R-D8: <1024px, tablet = mobile pattern). */}
