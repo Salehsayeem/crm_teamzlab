@@ -87,7 +87,7 @@
 - [ ] **P4.8** Load: k6 on dashboard + import + today endpoints at M2 targets (SRS §8.3 note — validate, then re-baseline numbers in SRS).
 - [ ] **P4.9** Ops drill: backup restore (RTO measured → recorded in TECH §14.9), Sentry sourcemaps, uptime probe, alerts firing test.
 - [ ] **P4.10** Security gate: OWASP ASVS L1 checklist walk; dependency audit at error level; secrets scan; pentest booking made for pre-M4 (TECH §14.6).
-- [ ] **P4.11** Launch copy check: **no uptime SLA, no email-sync claim on Starter until shipped** (BRS §11.7, TECH §14.9) — sweep landing/pricing strings.
+- [x] **P4.11** Launch copy check: **no uptime SLA, no email-sync claim on Starter until shipped** (BRS §11.7, TECH §14.9) — sweep landing/pricing strings. → done sweep clean: 0 F1–F7 violations across en/bn catalogs (827×2) + all tsx + layout metadata + manifest; zero hardcoded user-visible literals in app code; semantic bn↔en walk clean on every claim-bearing string, 2 conservative-direction drifts flagged (bn checkout.note omits "nothing is charged", manual.note omits "right after") not fixed; BRS §6-vs-§11.7 email-sync conflict flagged untouched; M2 re-sweep trigger recorded. Gates: vitest 58/708, tsc, eslint, parity green. (<commit>)
 - [ ] **P4.12** Ops calendar (non-code): Google OAuth verification + CASA started (pre-M3, TECH §14.8); Meta business verification + Bangla template submissions tracked (SRS §8.2); bKash/Nagad merchant onboarding (BRS Phase 0).
 
 ## Post-MVP (do not start without founder go): M3 workflows/email-sync/reports-depth · M4 public API, Stripe portal polish, migration importers, multi-currency migration plan.
