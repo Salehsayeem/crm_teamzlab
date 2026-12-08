@@ -77,7 +77,7 @@
 
 ## Phase 4 — Edge-Case & Hardening Tests (gate to launch)
 
-- [ ] **P4.1** Tenant-leak E2E suite: every Phase-2 resource via API + UI deep-link (P1.4 pattern extended).
+- [x] **P4.1** Tenant-leak E2E suite: every Phase-2 resource via API + UI deep-link (P1.4 pattern extended). → done wave-1 API matrix 21 rows/48 cells (6266ea9; 71 passed + 2 xfail — DEFECT-BE-001 strict-xfail tripwires); wave-2 UI deep-link matrix 14 rows green UNMODIFIED on merged main (FE-FIX-3 c65dcd3 + BE-FIX-3 fbc9c3b aboard, merge e67dd3b; spec 9073e84 + settle-order fix 5b483e6 carried, no edits/skips): verbatim `14 passed (2.4m)` exit 0, booted per report env (backend-server.py :8000 + next dev :3001 derived config, committed config untouched); row-10 inbox B-control accepted as-scoped (lead_inbox unseedable via sanctioned surface — no channel-connect API; parked for controller ruling); OTP limiter: suite spends 4 hits/run of the 5/min/IP budget — in-memory counter, fresh backend boot zeroes it, back-to-back runs will 429 (this commit — report: task-p4.1-wave2-resume-report.md)
 - [ ] **P4.2** Permission matrix E2E: all 4 roles × core actions (FR-901); Member reading another rep's deal → 403 (SRS §7).
 - [ ] **P4.3** Money E2E: dues lifecycle — partial payments ×3, balance exact; concurrent double-pay race test; statement matches UI to the paisa (SRS §7).
 - [ ] **P4.4** Import chaos pack: 5 real-world messy sheets (mixed Bangla headers, duplicate phones, empty rows, formula cells); error report correctness; chunked export >10k roundtrip.
