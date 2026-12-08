@@ -173,3 +173,37 @@ describe("SYNC: adopt server truth only while idle", () => {
     expect(reduceDone(clean, { type: "DISMISS_TOAST" })).toBe(clean);
   });
 });
+
+describe("UNDO: P3.17 toast-action undo reinserts positionally", () => {
+  it("reinserts the committed item at its pre-removal index", () => {
+    const a = item({ id: "u1" });
+    const b = item({ id: "u2" });
+    const c = item({ id: "u3" });
+    const s = reduceDone(start(a, b, c), { type: "UNDO", item: b, index: 1 });
+    expect(ids(s)).toEqual(["u1", "u2", "u3"]);
+    expect(s.pending).toBeNull();
+    expect(s.toast).toBeNull();
+  });
+
+  it("clamps an out-of-range index to the current list bounds", () => {
+    const a = item({ id: "u1" });
+    expect(
+      ids(reduceDone(start(a), { type: "UNDO", item: item({ id: "u2" }), index: 99 })),
+    ).toEqual(["u1", "u2"]);
+    expect(
+      ids(reduceDone(start(a), { type: "UNDO", item: item({ id: "u9" }), index: -3 })),
+    ).toEqual(["u9", "u1"]);
+  });
+
+  it("is a noop while an optimistic move is in flight", () => {
+    const a = item({ id: "u1" });
+    const s0 = reduceDone(start(a, item({ id: "u2" })), { type: "MARK_DONE", id: "u1" });
+    expect(reduceDone(s0, { type: "UNDO", item: a, index: 0 })).toBe(s0);
+  });
+
+  it("is a noop when the item is already back in the list", () => {
+    const a = item({ id: "u1" });
+    const s = start(a);
+    expect(reduceDone(s, { type: "UNDO", item: a, index: 0 })).toBe(s);
+  });
+});

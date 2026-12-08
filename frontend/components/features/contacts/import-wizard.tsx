@@ -20,8 +20,8 @@ import {
   splitJobErrors,
   wizardReducer,
 } from "./wizard-machine";
-import Dialog from "./dialog";
-import { Badge, Btn } from "./ui";
+import Dialog from "@/components/ui";
+import { Badge, Btn } from "@/components/ui";
 import { SelectField } from "./fields";
 
 /**
@@ -173,7 +173,7 @@ export default function ImportWizard({
 
   if (state.step === "upload") {
     return (
-      <Dialog open={open} onClose={onClose} title={t("wizardTitle")}>
+      <Dialog open={open} onClose={onClose} title={t("wizardTitle")} closeLabel={t("dialog.close")}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-ink-muted">{t("uploadHint")}</p>
           <div className="flex flex-wrap items-center gap-2">
@@ -210,7 +210,7 @@ export default function ImportWizard({
   if (state.step === "mapping") {
     const v = state.validity;
     return (
-      <Dialog open={open} onClose={onClose} title={t("wizardTitle")}>
+      <Dialog open={open} onClose={onClose} title={t("wizardTitle")} closeLabel={t("dialog.close")}>
         <div className="flex flex-col gap-4">
           <div>
             <h3 className="text-base font-semibold text-ink">{t("mappingTitle")}</h3>
@@ -314,7 +314,7 @@ export default function ImportWizard({
   if (state.step === "progress") {
     const job = jobPoll.data ?? state.job;
     return (
-      <Dialog open={open} onClose={onClose} title={t("wizardTitle")}>
+      <Dialog open={open} onClose={onClose} title={t("wizardTitle")} closeLabel={t("dialog.close")}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={job.status === "running" ? "brand" : "neutral"}>
@@ -350,7 +350,7 @@ export default function ImportWizard({
     const job = state.job;
     const { merged, failures } = splitJobErrors(state.errors);
     return (
-      <Dialog open={open} onClose={onClose} title={t("wizardTitle")}>
+      <Dialog open={open} onClose={onClose} title={t("wizardTitle")} closeLabel={t("dialog.close")}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-3 text-sm">
             <Badge variant="brand">{t("resultImported", { count: number(job.imported_rows) })}</Badge>
@@ -427,7 +427,7 @@ export default function ImportWizard({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={t("wizardTitle")}>
+    <Dialog open={open} onClose={onClose} title={t("wizardTitle")} closeLabel={t("dialog.close")}>
       <div className="flex flex-col gap-3">
         <p role="alert" className="text-sm text-danger-text">{t("conflictBody")}</p>
         <div className="flex justify-end gap-2">

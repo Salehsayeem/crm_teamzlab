@@ -12,11 +12,13 @@ import {
 import { AnimatePresence, Fade } from "@/components/motion";
 
 /**
- * The shared §5 toast (P3.9; 03_UI_Spec §5): success auto-dismisses after 4s,
- * ERROR PERSISTS until dismissed and carries Retry when the action is
- * retryable. Bottom-right desktop / top mobile; motion via primitives only.
- * Derived from the contacts ToastItem pattern — the contacts feature keeps
- * its local one until the P3.17 unification sweep (standing ruling).
+ * The ONE shared §5 toast (P3.9, unified in P3.17; 03_UI_Spec §5): success
+ * auto-dismisses after 4s, ERROR PERSISTS until dismissed and carries Retry
+ * when the action is retryable. A success may carry ONE transient `action`
+ * (the P3.17 undo affordance — e.g. Today's completed-activity undo); the
+ * 4s auto-dismiss window is its lifetime, matching the undo semantics.
+ * Bottom-right desktop / top mobile; motion via primitives only. All
+ * controls meet §3's 44px minimum. Every toast-worthy surface routes here.
  */
 
 export type ToastItem = {
@@ -24,10 +26,14 @@ export type ToastItem = {
   kind: "success" | "error";
   message: string;
   retry?: () => void;
+  /** Transient success action (e.g. undo); lives inside the 4s window. */
+  action?: { label: string; onAction: () => void };
 };
 
 const ToastContext = createContext<{
-  show: (toast: Omit<ToastItem, "id">) => void;
+  /** Returns the toast id so callers can dismiss their own error toasts. */
+  show: (toast: Omit<ToastItem, "id">) => number;
+  dismiss: (id: number) => void;
 } | null>(null);
 
 const SUCCESS_AUTO_DISMISS_MS = 4000;
@@ -47,12 +53,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (toast.kind === "success") {
         setTimeout(() => dismiss(id), SUCCESS_AUTO_DISMISS_MS);
       }
+      return id;
     },
     [dismiss],
   );
 
   return (
-    <ToastContext.Provider value={{ show }}>
+    <ToastContext.Provider value={{ show, dismiss }}>
       {children}
       <ToastList toasts={toasts} onDismiss={dismiss} />
     </ToastContext.Provider>
@@ -96,16 +103,25 @@ export function ToastList({
                 <button
                   type="button"
                   onClick={toast.retry}
-                  className="h-8 shrink-0 rounded-sm px-2 text-sm font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                  className="h-11 shrink-0 self-center rounded-sm px-3 text-sm font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                 >
                   {t("retry")}
                 </button>
+              ) : null}
+              {toast.action ? (
+                <button
+                  type="button"
+                  onClick={toast.action.onAction}
+                  className="h-11 shrink-0 self-center rounded-sm px-3 text-sm font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                >
+                  {toast.action.label}
+              </button>
               ) : null}
               <button
                 type="button"
                 aria-label={t("dismiss")}
                 onClick={() => onDismiss(toast.id)}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-sm text-current transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                className="grid h-11 w-11 shrink-0 self-center place-items-center rounded-sm text-current transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               >
                 ×
               </button>

@@ -104,7 +104,7 @@ export default function ShellHeader({ title }: { title: string }) {
         <div className="hidden min-w-0 lg:block">
           {result.status === "ok" && result.workspace ? (
             <div className="min-w-0">
-              <p className="truncate text-base font-semibold leading-5 text-ink">
+              <p className="truncate text-base font-semibold text-ink">
                 {result.workspace.name ?? t("header.workspaceFallback")}
               </p>
               <p className="mt-0.5 truncate text-xs text-ink-muted">

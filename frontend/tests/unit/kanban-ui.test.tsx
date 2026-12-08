@@ -77,7 +77,7 @@ function clientWith(seeds: Record<string, unknown>): QueryClient {
 
 function render(node: ReactElement, messages: object = en): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={messages as never}>
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={messages as never}>
       {node}
     </NextIntlClientProvider>,
   );
@@ -184,7 +184,7 @@ describe("kanban board (02_AppFlow S2/S3 surface)", () => {
   it("read-only board (canWrite=false): cards render as non-draggable divs", () => {
     const zones = buildZones(PIPELINE.stages, [open1]);
     const html = render(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <KanbanView zones={zones} total={1} canWrite={false} onIntent={() => undefined} />
       </NextIntlClientProvider>,
     );
@@ -255,7 +255,7 @@ describe("shared SS5 toast (components/shell/toast)", () => {
 
   it("error persists as an alert with Retry; success renders as status", () => {
     const html = render(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <ToastList toasts={items} onDismiss={dismiss} />
       </NextIntlClientProvider>,
     );
@@ -267,7 +267,7 @@ describe("shared SS5 toast (components/shell/toast)", () => {
 
   it("bn toast labels resolve", () => {
     const html = render(
-      <NextIntlClientProvider locale="bn" messages={bn as never}>
+      <NextIntlClientProvider locale="bn" timeZone="Asia/Dhaka" messages={bn as never}>
         <ToastList toasts={[items[0]]} onDismiss={dismiss} />
       </NextIntlClientProvider>,
     );

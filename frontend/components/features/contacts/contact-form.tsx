@@ -16,7 +16,7 @@ import {
   type Contact,
 } from "@/lib/api/contacts";
 import { Checkbox, SelectField, TextArea, TextInput } from "./fields";
-import { Btn } from "./ui";
+import { Btn } from "@/components/ui";
 
 /**
  * FR-201 contact create/edit (02_AppFlow §4 form rule): ≤5 visible fields

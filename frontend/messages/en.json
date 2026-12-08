@@ -115,7 +115,7 @@
       "contacts": "Add your customers",
       "invite": "Invite your team"
     },
-    "stepCounter": "Step {current, number} of {total, number}",
+    "stepCounter": "Step {current} of {total}",
     "continue": "Continue",
     "skip": "Skip for now",
     "finish": "Finish setup",
@@ -136,11 +136,11 @@
     },
     "pipeline": {
       "teaser": "We set up a starter pipeline with five stages so your deals have a home. You can rename everything later.",
-      "created": "\"{name}\" is ready with {count, number} stages."
+      "created": "\"{name}\" is ready with {count} stages."
     },
     "contacts": {
       "teaser": "Your customers live here. Add five demo contacts to look around, or bring your real list in after setup.",
-      "demoCta": "Add {count, number} demo contacts",
+      "demoCta": "Add {count} demo contacts",
       "importCta": "I'll import my contacts",
       "importDeferred": "Import opens from Contacts after setup.",
       "running": "Adding demo contacts…",
@@ -219,8 +219,13 @@
     },
     "denied": {
       "title": "Permission needed",
-      "body": "The {role} role doesn't include this area. Ask your workspace Owner to grant access.",
-      "codeLabel": "Backend code"
+      "body": "The {role} role doesn't include this area. Ask {ask} to grant access.",
+      "codeLabel": "Backend code",
+      "ask": {
+        "owner": "your workspace Owner",
+        "admin": "an Admin",
+        "member": "your workspace Admin"
+      }
     },
     "placeholder": {
       "title": "{screen} is on the way",
@@ -398,6 +403,9 @@
       "ERR_SERVER": "Something went wrong on our side. Try again.",
       "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
       "ERR_HTTP": "Something went wrong. Try again."
+    },
+    "dialog": {
+      "close": "Close"
     }
   },
   "imports": {
@@ -486,6 +494,9 @@
       "ERR_SERVER": "Something went wrong on our side. Try again.",
       "ERR_NETWORK": "Cannot reach Bikri. Check your internet connection.",
       "ERR_HTTP": "Something went wrong. Try again."
+    },
+    "dialog": {
+      "close": "Close"
     }
   },
   "kanban": {
@@ -642,7 +653,8 @@
     },
     "toasts": {
       "done": "Task done",
-      "callLogged": "Call logged"
+      "callLogged": "Call logged",
+      "undo": "Undo"
     },
     "outcomes": {
       "interested": "Interested",

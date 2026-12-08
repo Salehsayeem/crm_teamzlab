@@ -18,7 +18,8 @@ import {
   groupRowsByContact,
 } from "./model";
 import { LedgerIcon } from "./icons";
-import { Badge, Btn, EmptyState, ErrorBanner, SkeletonRows } from "./ui";
+import { Badge, Btn, EmptyState } from "@/components/ui";
+import { ErrorBanner, SkeletonRows } from "./ui";
 
 /**
  * /app/dues dashboard (FR-603, 02_AppFlow §2: Owner/Admin/Viewer): summary
@@ -128,7 +129,7 @@ export default function DuesView() {
       {dues.isError ? (
         (() => {
           const code = dues.error instanceof Error ? dues.error.message : "ERR_HTTP";
-          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} />;
+          if (code === "ERR_FORBIDDEN") return <PermissionDenied code={code} ask="admin" />;
           return (
             <ErrorBanner message={codeText(code)} retryLabel={terr("retry")} onRetry={refresh} />
           );

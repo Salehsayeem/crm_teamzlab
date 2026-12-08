@@ -72,7 +72,7 @@ function clientWith(): QueryClient {
 function renderDash(qc: QueryClient, locale: "en" | "bn" = "en"): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale={locale} messages={locale === "bn" ? bn : (en as never)}>
+      <NextIntlClientProvider locale={locale} timeZone="Asia/Dhaka" messages={locale === "bn" ? bn : (en as never)}>
         <DashboardView />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -124,7 +124,7 @@ describe("funnel (FR-802) — one chart, payload order, per-pipeline selection",
     // directly with explicit dims (browser parity: the container injects the
     // same width/height props).
     const html = renderToStaticMarkup(
-      <NextIntlClientProvider locale="en" messages={en as never}>
+      <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={en as never}>
         <FunnelChartView
           data={funnelChartData(payload.funnel.filter((r) => r.pipeline_id === "p1"))}
           width={400}

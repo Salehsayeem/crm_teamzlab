@@ -23,7 +23,8 @@ import {
   threadToChat,
 } from "./model";
 import ErrorBanner from "./error-banner";
-import { Btn, SkeletonThread } from "./ui";
+import { Btn } from "@/components/ui";
+import { SkeletonThread } from "./ui";
 
 /**
  * WhatsApp thread (FR-502) for an inbox entry: newest-first payload reversed

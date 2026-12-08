@@ -72,7 +72,7 @@ export default function MoreSheet({
           className="fixed inset-0 z-(--z-bottom-sheet) bg-surface-0/80"
         />
       )}
-      <Sheet open={open} onDismiss={onDismiss}>
+      <Sheet open={open} onDismiss={onDismiss} label={t("nav.more")}>
         <div ref={panelRef} className="fixed inset-x-0 bottom-0 z-(--z-bottom-sheet)">
           <section className="mx-auto max-w-md rounded-t-md border border-border bg-surface-1 p-4 pb-8 shadow-md">
             <h2 className="px-1 text-base font-semibold text-ink">{t("nav.more")}</h2>

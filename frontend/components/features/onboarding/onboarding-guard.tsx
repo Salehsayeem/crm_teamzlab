@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import ErrorToast, { type ToastState } from "@/components/features/onboarding/toast";
+import { ToastProvider, useToast } from "@/components/shell/toast";
 import { getWorkspace } from "@/lib/api/onboarding";
 import { resolveGuard, type GuardVerdict } from "@/lib/onboarding";
 import { useSessionStore } from "@/lib/session";
 import { useDelayedShow } from "@/lib/use-delayed-show";
+import { useSessionHydrated } from "@/lib/use-session-hydrated";
+import { onboardingErrorText } from "./error-copy";
 
 /**
  * FE-FIX-2 (the onboarding sibling of FE-FIX-1's guardRedirect): the store's
@@ -27,32 +29,31 @@ export function onboardingGuardPrefetch(input: {
   return resolveGuard({ token: input.token, role: input.role, ownerOnboarded: null });
 }
 
-function useSessionHydrated(): boolean {
-  // Deterministic false first value (SSR + hydration render agree); the mount
-  // effect re-syncs with persist.hasHydrated() and, if hydration was still in
-  // flight, onFinishHydration flips it — one extra tick at most.
-  const [hasHydrated, setHasHydrated] = useState(false);
-  useEffect(() => {
-    setHasHydrated(useSessionStore.persist.hasHydrated());
-    return useSessionStore.persist.onFinishHydration(() => setHasHydrated(true));
-  }, []);
-  return hasHydrated;
-}
-
 /**
  * /onboarding gate (02_AppFlow §1/§2: auth; Owner only; once). Unauthenticated
  * → /login?next= preserved; non-Owner → §4 permission-denied panel; Owner →
  * GET /workspace, and owner_onboarded=true bounces to the default landing
  * ("/app/today", the P3.7 shell). Children mount only for an un-onboarded Owner.
+ * P3.17: the §5 error surface is the ONE shared toast (the P3.14 inline
+ * banner fork is retired); the provider sits here so the wizard child shares
+ * it. setReady logic unchanged.
  */
 export default function OnboardingGuard({ children }: { children: ReactNode }) {
+  return (
+    <ToastProvider>
+      <OnboardingGuardInner>{children}</OnboardingGuardInner>
+    </ToastProvider>
+  );
+}
+
+function OnboardingGuardInner({ children }: { children: ReactNode }) {
   const t = useTranslations("onboarding");
   const token = useSessionStore((s) => s.token);
   const role = useSessionStore((s) => s.user?.role ?? null);
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [toast, setToast] = useState<ToastState>(null);
+  const toast = useToast();
 
   const hydrated = useSessionHydrated();
   const preFetch = onboardingGuardPrefetch({ hydrated, token, role });
@@ -69,10 +70,11 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
       const result = await getWorkspace();
       if (cancelled) return;
       if (!result.ok) {
-        setToast({
-          code: result.code,
+        const id = toast.show({
+          kind: "error",
+          message: onboardingErrorText(t, result.code),
           retry: () => {
-            setToast(null);
+            toast.dismiss(id);
             setAttempt((n) => n + 1);
           },
         });
@@ -92,6 +94,7 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast context object is stable; t follows locale
   }, [preFetch, token, role, attempt, router]);
 
   if (!hydrated || !token) return null; // hydration gate / §1 redirect in flight
@@ -119,7 +122,6 @@ export default function OnboardingGuard({ children }: { children: ReactNode }) {
         </section>
       )}
       {ready ? children : null}
-      <ErrorToast toast={toast} onDismiss={() => setToast(null)} />
     </>
   );
 }
