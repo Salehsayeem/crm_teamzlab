@@ -88,6 +88,6 @@
 - [ ] **P4.9** Ops drill: backup restore (RTO measured → recorded in TECH §14.9), Sentry sourcemaps, uptime probe, alerts firing test.
 - [ ] **P4.10** Security gate: OWASP ASVS L1 checklist walk; dependency audit at error level; secrets scan; pentest booking made for pre-M4 (TECH §14.6).
 - [ ] **P4.11** Launch copy check: **no uptime SLA, no email-sync claim on Starter until shipped** (BRS §11.7, TECH §14.9) — sweep landing/pricing strings.
-- [ ] **P4.12** Ops calendar (non-code): Google OAuth verification + CASA started (pre-M3, TECH §14.8); Meta business verification + Bangla template submissions tracked (SRS §8.2); bKash/Nagad merchant onboarding (BRS Phase 0).
+- [x] **P4.12** Ops calendar (non-code): Google OAuth verification + CASA started (pre-M3, TECH §14.8); Meta business verification + Bangla template submissions tracked (SRS §8.2); bKash/Nagad merchant onboarding (BRS Phase 0). → done docs/ops-calendar.md (unnumbered, canon-renumber left as founder flag) — 3 chains + week-by-week start-by table, all items founder-acted with status fields; portal URLs live-verified 2026-12-08; PRD §5 FR-107 vs TECH §14.8 paperwork≠feature note in-doc; BRS §11.4 left out (report flag) (993f0fb)
 
 ## Post-MVP (do not start without founder go): M3 workflows/email-sync/reports-depth · M4 public API, Stripe portal polish, migration importers, multi-currency migration plan.
