@@ -1,10 +1,15 @@
 """Key-expiry stores for OTP cooldowns and rate limits.
 
-Deploy uses Redis (04_TRD §1); the in-memory store covers dev/tests and is
-the default until the Redis wiring lands with messaging (P2)."""
+The in-memory store covers dev/tests and is the default. TTL_STORE_BACKEND=redis
+switches every TTL consumer (rate limiter, OTP limiter, plan-limit cache) to the
+shared Redis counter so the budget holds across workers (04_TRD §4.6)."""
 
 import time
 from typing import Protocol
+
+import redis
+
+from app.core.config import get_settings
 
 
 class TTLStore(Protocol):
@@ -27,13 +32,41 @@ class InMemoryTTLStore:
         return count
 
 
+class RedisTTLStore:
+    """Shared fixed-window counter — one budget across all workers.
+
+    shortcut: INCR+EXPIRE fixed window, not the "Redis token bucket" TRD §4.6
+    names (TTLStore carries no bucket state); swap this class, not its callers,
+    when smooth burst control is needed. Ops-gated: TTL_STORE_BACKEND=redis."""
+
+    def __init__(self, url: str) -> None:
+        self._r: redis.Redis = redis.Redis.from_url(url, decode_responses=True)
+        self._fallback = InMemoryTTLStore()
+
+    def hit(self, key: str, window_seconds: int) -> int:
+        name = f"ttl:{key}"
+        try:
+            with self._r.pipeline() as pipe:
+                pipe.incr(name)
+                pipe.expire(name, window_seconds, nx=True)
+                # MULTI/EXEC — atomic INCR+EXPIRE (no immortal-key crash window)
+                return int(pipe.execute()[0])  # type: ignore[no-untyped-call]
+        except redis.RedisError:
+            # fail-open: a Redis outage degrades to per-process budgets, it
+            # does not 500 the API (limit is an abuse guard, not a boundary)
+            return self._fallback.hit(key, window_seconds)
+
+
 _store: TTLStore | None = None
 
 
 def get_ttl_store() -> TTLStore:
     global _store
     if _store is None:
-        _store = InMemoryTTLStore()
+        if get_settings().ttl_store_backend == "redis":
+            _store = RedisTTLStore(get_settings().redis_url)
+        else:
+            _store = InMemoryTTLStore()
     return _store
 
 

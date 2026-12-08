@@ -17,6 +17,7 @@ from app.api.v1.views import router as views_router
 from app.api.v1.webhooks import router as webhooks_router
 from app.api.v1.workspace import router as workspace_router
 from app.core.config import get_settings
+from app.core.ratelimit import user_rate_limit
 from app.core.responses import install_exception_handlers
 
 app = FastAPI(title="Bikri API", version="0.1.0")
@@ -38,6 +39,10 @@ app.include_router(workspace_router, prefix="/api/v1")
 app.include_router(inbox_router, prefix="/api/v1")
 app.include_router(messages_router, prefix="/api/v1")
 app.include_router(views_router, prefix="/api/v1")
+
+# per-user API rate limit (04_TRD §4.6 / SRS NFR-10) — added BEFORE CORS so
+# CORS stays outermost and 429s still carry CORS headers
+app.middleware("http")(user_rate_limit)
 
 # CORS allowlist — never wildcard with credentials (04_TRD §4.9)
 app.add_middleware(

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,9 @@ class Settings(BaseSettings):
     trial_days: int = 14
     invite_ttl_hours: int = 72
     redis_url: str = "redis://localhost:6379/0"
+    # TTL store backend — "memory" (single-process, dev/tests default) or
+    # "redis" (shared across workers; prod must flip this, 04_TRD §4.6)
+    ttl_store_backend: Literal["memory", "redis"] = "memory"
     cors_allow_origins: list[str] = ["http://localhost:3000"]
 
     # private object storage (P2.13) — MinIO/S3; empty access key ⇒ in-memory
