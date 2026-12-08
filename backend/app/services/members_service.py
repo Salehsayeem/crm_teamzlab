@@ -11,6 +11,7 @@ import jwt
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import ROLES
 from app.core.responses import ApiError
 from app.core.security import create_invite_token, decode_invite_token
 from app.core.tenant import tenant_guc_sql
@@ -114,6 +115,10 @@ async def join(session: AsyncSession, token: str) -> dict[str, Any]:
     tenant_id = uuid.UUID(str(claims["tid"]))
     target = str(claims["target"])
     role = str(claims["role"])
+    # T1: tokens minted before the invite whitelist (72h TTL) may carry an
+    # off-matrix role — the join must not trust it into a membership
+    if role not in ROLES:
+        raise ApiError("ERR_VALIDATION", "invalid invite token", 400)
     # tenant-less resolution (0016 docstring): workspaces carries no tenant_id
     # and no RLS, so the invite's workspace row is readable before the GUC —
     # a stale invite (workspace gone) 404s instead of minting an orphan
