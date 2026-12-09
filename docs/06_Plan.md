@@ -98,3 +98,22 @@
 - Remaining backend-adjacent work is VERIFICATION-ONLY (changes no backend code): P4.7 a11y gate, P4.8 load (S1/S2), P4.9 backup-restore drill, P4.10 ASVS L1 walk (verifies T1/T5), whole-phase final review.
 - OPS-GATED (not code gaps): live WABA sandbox; bKash/Nagad webhooks 501-by-design; prod BYPASSRLS migration-role confirm (definer fn fail-closed); TTL_STORE_BACKEND=redis deploy flip (in-memory default multiplies per-worker budgets); Sentry/uptime/alerts purchases; pentest booking (pre-M4); prod transaction-pooling pin.
 - FOUNDER-GATED Post-MVP: M3/M4 backend (workflows FR-701, email sync, FR-803 rep performance, public API FR-906, migration importers, multi-currency plan, processed_webhook_events ledger, DT-01/DT-02 persistence decisions).
+
+## Skill stack & references (owner directive 2026-12-09, session 4)
+
+Owner-mandated skill set for remaining plan work. Skills are audit lenses and drafting aids only — on any conflict the locked docs win (01_PRD §5 non-goals · 03_UI_Spec §1/§4 tokens+motion · 04_TRD §1 stack · CLAUDE.md hard rules 1–12). Loading a skill never authorizes a redesign, a new dependency (R-D9 ritual required), or scope beyond the active brief. In-flight P4.7 is not re-briefed; the stack binds from the whole-phase final review onward unless a brief already names a skill.
+
+| Invoke | Resolves to | Applies to |
+|---|---|---|
+| `/ponytail` | ponytail (full, ACTIVE) | Every task — smallest complete change |
+| `/impeccable` | impeccable | UI critique/audit/polish inside the locked 03_UI_Spec system; no redesign |
+| `/awesomedesign` | impeccable + web-design-guidelines + design-taste-frontend + ui-ux-pro-max | Batched UI review stack for per-page UX confirms and phase-end gates |
+| `/webdesignguideline` | web-design-guidelines | Web Interface Guidelines audit on landed pages — reviewer lens for the whole-phase final review; complements P4.7's axe gate, never loosens it |
+| `/tasteskills` | design-taste-frontend | M2 marketing landing/pricing craft (post-founder-go; DT-15 keeps /pricing deferred); MVP use = taste audit only |
+| `/uiuxpromax` | ui-ux-pro-max | Reference data (palettes, type pairings, UX guidelines, chart styles); consult, never override 03_UI_Spec §1 tables |
+| `/unslop` · `/humanizer` | unslop · humanizer | Owner-facing prose: phase-boundary drafts (reports/phase3-ux-confirmation-draft.md, reports/post-mvp-founder-draft.md) get one pass before founder-go; M2 launch copy at build time. Claim rules still bind (BRS §11.7 / TECH §14.9 — no unshipped features, no SLAs) |
+| `/anthropic skills` | anthropic-agent-skills (document-skills: xlsx/docx/pptx/pdf) | Founder/ops artifacts: ops-calendar exports, drill runbooks, phase reports |
+| `/claudemem` | claude-mem plugin | Cross-session decision recall (plugin must be enabled via /plugin first) |
+| `/findskills` | find-skills | Standing: search for an installable skill before hand-rolling a capability |
+
+Queue mapping: P4.7–P4.10 run per their own briefs unchanged; the whole-phase final review runs web-design-guidelines + impeccable as additional audit evidence with findings entering the normal fix loop; the two phase-boundary drafts get one unslop+humanizer pass before founder-go; M2 landing/pricing work invokes the taste stack at build time.
