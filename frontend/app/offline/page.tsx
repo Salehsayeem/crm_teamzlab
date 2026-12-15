@@ -13,7 +13,7 @@ export const metadata = { title: "Offline" };
 export default async function OfflinePage() {
   const t = await getTranslations("offline.page");
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface-0 p-6 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface-0 p-6 text-center">
       <span className="text-lg font-semibold text-ink">{APP_NAME}</span>
       <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-md border border-border bg-surface-1 p-8">
         <h1 className="text-lg font-semibold text-ink">{t("title")}</h1>
@@ -25,6 +25,6 @@ export default async function OfflinePage() {
           {t("retry")}
         </a>
       </div>
-    </div>
+    </main>
   );
 }

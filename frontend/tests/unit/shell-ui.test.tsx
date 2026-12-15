@@ -158,6 +158,15 @@ describe("Dialog (the ONE shared §5 modal/bottom-sheet host; P3.17 kit)", () =>
     expect(html).toContain("body");
   });
 
+  it("P4.7 K7: mobile bottom-sheet branch hosts role=dialog ONCE (Sheet wrapper) — panel carries no second dialog role", () => {
+    const html = renderToStaticMarkup(
+      <Dialog open onClose={() => {}} title="Edit contact" closeLabel="Close">
+        <p>body</p>
+      </Dialog>,
+    );
+    expect((html.match(/role="dialog"/g) ?? []).length).toBe(1);
+  });
+
   it("closed (mobile branch, pre-hydration) renders nothing", () => {
     expect(
       renderToStaticMarkup(

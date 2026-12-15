@@ -50,23 +50,44 @@ export default function FunnelChartView({
   width?: number;
   height?: number;
 }) {
-  const { number } = useFormatters();
+  const t = useTranslations("dashboard.funnel");
+  const { money, number } = useFormatters();
   return (
-    <FunnelChart width={width} height={height} margin={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-      <Tooltip content={<FunnelTooltipContent />} cursor={false} isAnimationActive={false} />
-      <Funnel data={data} dataKey="count" nameKey="name" isAnimationActive={false}>
-        {/* Stage name at the right edge; deal count inside the trapezoid.
-            Inside text sits on var(--brand) — var(--surface-0) reads on it in
-            both themes (§1 token, no raw hex). */}
-        <LabelList position="right" dataKey="name" fill="var(--ink)" stroke="none" />
-        <LabelList
-          position="inside"
-          dataKey="count"
-          fill="var(--surface-0)"
-          stroke="none"
-          formatter={(value: number) => number(String(value))}
-        />
-      </Funnel>
-    </FunnelChart>
+    <div>
+      {/* P4.7 axe gate (WCAG 1.1.1): recharts emits each trapezoid as an
+          UNNAMED role="img" <g> with no prop surface to label it. The chart is
+          decorative to the a11y tree; the SAME per-stage data rides this
+          sr-only list (numerals/money through the formatters, FR-105). */}
+      <ul className="sr-only">
+        {data.map((d) => (
+          <li key={d.name}>
+            {t("srItem", {
+              name: d.name,
+              count: number(String(d.count)),
+              total: money(d.total),
+              p: number(String(d.probability)),
+            })}
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden="true">
+        <FunnelChart width={width} height={height} margin={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Tooltip content={<FunnelTooltipContent />} cursor={false} isAnimationActive={false} />
+          <Funnel data={data} dataKey="count" nameKey="name" isAnimationActive={false}>
+            {/* Stage name at the right edge; deal count inside the trapezoid.
+                Inside text sits on var(--brand) — var(--surface-0) reads on it in
+                both themes (§1 token, no raw hex). */}
+            <LabelList position="right" dataKey="name" fill="var(--ink)" stroke="none" />
+            <LabelList
+              position="inside"
+              dataKey="count"
+              fill="var(--surface-0)"
+              stroke="none"
+              formatter={(value: number) => number(String(value))}
+            />
+          </Funnel>
+        </FunnelChart>
+      </div>
+    </div>
   );
 }

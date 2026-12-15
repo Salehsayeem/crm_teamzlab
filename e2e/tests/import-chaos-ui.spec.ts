@@ -53,7 +53,7 @@ test.skip(process.env.CI, "import chaos UI e2e needs the local backend (not prov
 // (never rerun-and-pass — a red row is a defect report).
 test.describe.configure({ mode: "serial" });
 
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 /* ------------------------------------------------------------ fixtures */
 

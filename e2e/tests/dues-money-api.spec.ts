@@ -11,7 +11,7 @@ test.skip(process.env.CI, "money e2e needs the local backend (not provisioned in
 // does not proxy /api/v1 — Half A has no browser, so every call here targets
 // the backend by absolute URL (the same host the config's backend webServer
 // probes on /healthz).
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 // CLAUDE.md rule 2 made falsifiable over real HTTP: money is NUMERIC/Decimal —
 // on the wire it is decimal STRINGS (as_money quantizes to 2 places) and every

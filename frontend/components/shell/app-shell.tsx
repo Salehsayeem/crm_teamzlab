@@ -58,6 +58,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh">
         {/* Desktop rail (R-D8): ≥1024px, 268px expanded / 76px icon-collapsed, sticky. */}
         <aside
+          aria-label={t("nav.primary")}
           className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface-1 lg:flex"
           style={{ width: collapsed ? 76 : 268 }}
         >

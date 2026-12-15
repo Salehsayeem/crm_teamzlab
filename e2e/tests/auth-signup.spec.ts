@@ -40,7 +40,7 @@ test("signup happy path: request OTP -> verify -> session + refresh cookie", asy
     // 02_AppFlow §1: the session lands where the (auth)-layout AuthGuard
     // decides (resolveAuthLanding over GET /workspace) — a fresh signup is a
     // first-time owner, so the wizard it is (fix round 2 made this real).
-    await expect(page).toHaveURL(/:\/\/localhost:3000\/onboarding$/);
+    await expect(page).toHaveURL(/onboarding$/);
     const session = await page.evaluate(() =>
       localStorage.getItem("bikri-session"),
     );

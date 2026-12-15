@@ -191,8 +191,9 @@ export default function ImportWizard({
           <input
             type="file"
             accept=".xlsx,.csv"
+            aria-label={t("fileLabel")}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block w-full rounded-sm border border-border bg-surface-2 p-2 text-sm text-ink file:mr-3 file:h-8 file:rounded-sm file:border-0 file:bg-brand file:px-3 file:text-sm file:font-medium file:text-white"
+            className="block w-full rounded-sm border border-border bg-surface-2 p-2 text-sm text-ink file:mr-3 file:h-11 file:rounded-sm file:border-0 file:bg-brand file:px-3 file:text-sm file:font-medium file:text-white"
           />
           {state.error ? (
             <p role="alert" className="text-sm text-danger-text">{codeText(state.error)}</p>

@@ -17,14 +17,22 @@ function FieldMessage({
   htmlFor,
   error,
   hint,
+  live,
 }: {
   htmlFor: string;
   error?: string;
   hint?: string;
+  /** §5: async post-submit errors (ERR_OVERPAY) must be announced at insertion
+   * (03_UI_Spec §5 form rule: "errors announced via aria-live=polite"). */
+  live?: boolean;
 }) {
   if (error) {
     return (
-      <p id={`${htmlFor}-error`} className="text-xs text-danger-text">
+      <p
+        id={`${htmlFor}-error`}
+        aria-live={live ? "polite" : undefined}
+        className="text-xs text-danger-text"
+      >
         {error}
       </p>
     );
@@ -48,6 +56,7 @@ export function TextInput({
   htmlFor,
   error,
   hint,
+  live,
   className,
   ...props
 }: Omit<ComponentProps<"input">, "id"> & {
@@ -55,6 +64,7 @@ export function TextInput({
   htmlFor: string;
   error?: string;
   hint?: string;
+  live?: boolean;
 }) {
   const describedby = error
     ? `${htmlFor}-error`
@@ -75,7 +85,7 @@ export function TextInput({
         className={`h-11 ${FIELD} ${error ? "border-danger" : "border-border"} ${className ?? ""}`}
         {...props}
       />
-      <FieldMessage htmlFor={htmlFor} error={error} hint={hint} />
+      <FieldMessage htmlFor={htmlFor} error={error} hint={hint} live={live} />
     </div>
   );
 }

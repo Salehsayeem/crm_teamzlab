@@ -82,6 +82,9 @@ jobs:
       # P3.4: bn/en message files must carry identical key sets (CLAUDE.md rule 4).
       # Dependency-free script — runs before install so drift fails fast.
       - run: node scripts/check-message-parity.mjs
+      # P4.7 gate scans (I3 hardcoded strings + R4 motion properties) — same
+      # dependency-free bar, pre-install.
+      - run: node scripts/gate-scan.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22

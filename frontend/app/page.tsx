@@ -10,7 +10,7 @@ export default async function HomePage() {
   return (
     <main className="min-h-dvh">
       <header className="flex items-center justify-between p-4">
-        <span className="text-lg font-semibold">{APP_NAME}</span>
+        <h1 className="text-lg font-semibold">{APP_NAME}</h1>
         <div className="flex items-center gap-2">
           <LocaleSwitcher />
           <NumeralsToggle />

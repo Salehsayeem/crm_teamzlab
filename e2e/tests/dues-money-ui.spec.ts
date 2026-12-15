@@ -11,7 +11,7 @@ test.skip(process.env.CI, "money e2e needs the local backend (not provisioned in
 // /api/v1 (no rewrites in next.config.ts) — browser pages call the backend
 // directly via NEXT_PUBLIC_API_URL, and every API seeding call here targets
 // the backend by absolute URL (the same host the config's webServer probes).
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 // Half B of P4.3: the paisa duty (SRS §7 "statement matches UI to the paisa" —
 // the authoritative scope is the statement/dashboard DATA surfaces; no PDF is

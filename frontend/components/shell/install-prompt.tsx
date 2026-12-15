@@ -61,8 +61,8 @@ export default function InstallPrompt() {
     <Fade>
       <div className="flex items-center gap-2 border-b border-border bg-surface-1 px-4 py-2 text-sm text-ink">
         <span className="min-w-0 flex-1">{t("prompt", { name: APP_NAME })}</span>
-        <button type="button" onClick={install} className="h-8 shrink-0 rounded-sm bg-brand px-3 text-sm font-medium text-white transition-colors duration-(--dur-fast) hover:bg-brand-hover">{t("install")}</button>
-        <button type="button" aria-label={t("dismiss")} onClick={() => setDismissed(true)} className="grid h-8 w-8 shrink-0 place-items-center rounded-sm text-ink-muted transition-colors duration-(--dur-fast) hover:bg-surface-2">
+        <button type="button" onClick={install} className="h-11 shrink-0 rounded-sm bg-brand px-3 text-sm font-medium text-white transition-colors duration-(--dur-fast) hover:bg-brand-hover">{t("install")}</button>
+        <button type="button" aria-label={t("dismiss")} onClick={() => setDismissed(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-sm text-ink-muted transition-colors duration-(--dur-fast) hover:bg-surface-2">
           ×
         </button>
       </div>

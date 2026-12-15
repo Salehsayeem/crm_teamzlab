@@ -39,7 +39,7 @@ test.describe.configure({ mode: "serial" });
 // the backend by absolute URL (the host the derived config probes /healthz).
 // APIRequestContext with a bearer is test plumbing per the brief; lib/ and
 // the app's own fetch are untouched (rule 6 holds).
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 // Cross-invocation seed state lives out of the repo (OS temp): written by
 // boot1, read by boot2/boot3.

@@ -47,6 +47,7 @@ const PAGE_LIMIT = 25;
 export default function InboxView() {
   const t = useTranslations("inbox");
   const terr = useTranslations("inbox.errors");
+  const tn = useTranslations("shell");
   const codeText = (code: string) => (terr.has(code) ? terr(code) : terr("ERR_HTTP"));
   const role = useSessionStore((s) => s.user?.role ?? null);
   const aff = affordancesFor(role);
@@ -158,6 +159,8 @@ export default function InboxView() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
+      {/* P4.7 axe gate: the page h1 (the shell header h1 is mobile-only). */}
+      <h1 className="sr-only">{tn("nav.inbox")}</h1>
       <section aria-label={t("list.aria")} className="flex flex-col gap-3">
         {denied ? (
           <PermissionDenied code="ERR_FORBIDDEN" />
@@ -236,7 +239,9 @@ export default function InboxView() {
           </>
         )}
       </section>
-      <aside className="hidden lg:block">
+      {/* P4.7 axe gate: label the pane so it is a distinguishable
+          complementary landmark (shell rail aside carries nav.primary). */}
+      <aside aria-label={t("thread.aria")} className="hidden lg:block">
         {selected ? (
           <ThreadPanel entry={selected} canSend={aff.canSend} />
         ) : (

@@ -27,6 +27,7 @@ Distilled from TECHNICAL_DESIGN.md for agent execution. **Versions:** majors/min
 | i18n | next-intl | latest compatible with Next 15 (pin at scaffold) | bn/en catalogs, CI completeness check |
 | Forms | react-hook-form + zod | RHF 7.x / zod 3.x | zod schemas shared conceptually with BE Pydantic |
 | Tests | pytest 8.x · vitest 3.x · Playwright 1.4x | | |
+| A11y audit (E2E) | @axe-core/playwright | **4.10.1** (exact, P4.7 per R-D9) | devDependency of `e2e/` only, never bundled; runs axe-core 4.10.3 over the locked Playwright 1.49.1 (peer range `playwright-core >= 1.0.0`) |
 | Lint/types | ruff · mypy 1.x · eslint 9.x | | fail CI |
 | Charts | Recharts 2.x | | funnel + dashboard only |
 
@@ -36,7 +37,7 @@ Distilled from TECHNICAL_DESIGN.md for agent execution. **Versions:** majors/min
 
 **Frontend (`frontend/package.json` + `pnpm-lock.yaml`):** next 15.1.3 · react/react-dom 19.0.0 · tailwindcss + @tailwindcss/postcss 4.0.9 (4.0.0 scanner incompatible with Node 24 — ledger ruling R-P01) · typescript 5.7.3 · eslint 9.17.0 + eslint-config-next 15.1.3 · vitest 3.0.5 · @tanstack/react-query 5.62.16 · framer-motion 11.15.0 · zustand 5.0.2 · react-hook-form 7.54.2 · zod 3.24.1 · next-intl 3.26.3 · recharts 2.15.0 · pnpm 9.15.0 (packageManager, via corepack)
 
-**E2E (`e2e/pnpm-lock.yaml`):** @playwright/test 1.49.1
+**E2E (`e2e/pnpm-lock.yaml`):** @playwright/test 1.49.1 · @axe-core/playwright 4.10.1 (P4.7 per R-D9; bundles axe-core 4.10.3)
 
 **Wave-3 dependency rulings (R-P20, controller-approved 2026-11-30):** boto3 (MinIO/S3 client, P2.13) · stripe (global card billing, P2.16) · pywebpush (PWA push, P2.17) — implementers pin exact versions in backend/requirements.txt in the same commit; mypy overrides per untyped SDK follow the celery precedent. bKash/Nagad stay on httpx (no SDK exists).
 

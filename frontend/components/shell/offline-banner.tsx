@@ -135,7 +135,7 @@ export default function OfflineBanner({ input }: { input?: BannerInput }) {
             <button
               type="button"
               onClick={onRetry}
-              className="h-8 shrink-0 rounded-sm px-2 text-sm font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2"
+              className="h-11 shrink-0 rounded-sm px-3 text-sm font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2"
             >
               {t("retry")}
             </button>
@@ -143,7 +143,7 @@ export default function OfflineBanner({ input }: { input?: BannerInput }) {
               type="button"
               aria-label={t("dismiss")}
               onClick={() => setFailedDismissedFor(failedCount)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-sm text-current transition-colors duration-(--dur-fast) hover:bg-surface-2"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-sm text-current transition-colors duration-(--dur-fast) hover:bg-surface-2"
             >
               ×
             </button>

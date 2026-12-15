@@ -80,6 +80,7 @@ export const DELETE_WORD = "DELETE";
 function ContactsViewInner() {
   const t = useTranslations("contacts");
   const terr = useTranslations("contacts.errors");
+  const tn = useTranslations("shell");
   const codeText = (code: string) => (terr.has(code) ? terr(code) : terr("ERR_HTTP"));
   const { number } = useFormatters();
   const role = useSessionStore((s) => s.user?.role ?? null);
@@ -278,6 +279,8 @@ function ContactsViewInner() {
 
   return (
     <div className="flex flex-col gap-4">
+        {/* P4.7 axe gate: the page h1 (the shell header h1 is mobile-only). */}
+        <h1 className="sr-only">{tn("nav.contacts")}</h1>
         {/* Toolbar: search, filters, saved views, New/Import/Export. Export is
             always visible (FR-204, all roles); Import follows contacts.write. */}
         <div className="flex flex-wrap items-end gap-2">
