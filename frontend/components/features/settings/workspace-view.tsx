@@ -160,6 +160,8 @@ function WorkspaceContainer() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* P4.7 axe gate: the page h1 (the shell header h1 is mobile-only). */}
+      <h1 className="sr-only">{t("title")}</h1>
       {list.isError ? (
         (() => {
           const code = list.error instanceof Error ? list.error.message : "ERR_HTTP";

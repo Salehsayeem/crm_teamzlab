@@ -15,11 +15,16 @@ export default function OtpInput({
   onChange,
   label,
   error,
+  autoFocus,
 }: {
   value: string;
   onChange: (next: string) => void;
   label: string;
   error?: boolean;
+  /** Re-focus on Shake remount (P4.7): the wrong-code shake re-keys the
+   * wrapper and previously dropped focus (P3.5 ledgered minor) — the parent
+   * flips this on failure so the caret survives. */
+  autoFocus?: boolean;
 }) {
   const cells = otpCells(value);
   const id = useId();
@@ -32,6 +37,7 @@ export default function OtpInput({
         <input
           aria-labelledby={id}
           aria-invalid={error ? true : undefined}
+          autoFocus={autoFocus}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={OTP_LENGTH}

@@ -179,6 +179,22 @@ export function SkeletonRows({ rows = 6 }: { rows?: number }) {
 
 /* ------------------------------------------------------------------ dialog */
 
+/** §5 focus-trap query (shared by Dialog + MoreSheet — the two sheet hosts). */
+export function focusablesIn(root: HTMLElement | null): HTMLElement[] {
+  return root
+    ? Array.from(
+        root.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      ).filter(
+        // framer-motion's whileTap sets tabindex="0" even on disabled buttons,
+        // so [tabindex] matches <button disabled>; browsers also skip
+        // aria-disabled controls — exclude both so `last` is always tabbable.
+        (el) => !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true",
+      )
+    : [];
+}
+
 export function useIsDesktop() {
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
@@ -218,27 +234,36 @@ export default function Dialog({
   const desktop = useIsDesktop();
   const panelRef = useRef<HTMLDivElement>(null);
 
+  // §5 focus lifecycle (P4.7 gate fix): capture the trigger on open, restore
+  // on close. Runs ONLY on open transitions — the previous single effect
+  // re-ran on every parent re-render (inline onClose identities change per
+  // render), re-focusing the first focusable mid-typing: a keyboard focus
+  // hijack the P4.7 keyboard gate exposed by deps analysis.
+  const restoreRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (open) {
+      restoreRef.current = document.activeElement as HTMLElement | null;
+      focusablesIn(panelRef.current)[0]?.focus();
+    } else {
+      restoreRef.current?.focus();
+    }
+  }, [open]);
+
   // Focus trap + Esc (§5). Escape closes even for destructive dialogs — the
-  // §5 rule only excludes the backdrop click for destructive content.
+  // §5 rule only excludes the backdrop click for destructive content. The
+  // listener installs once per open transition; trap reads live panel and
+  // onClose through refs.
   useEffect(() => {
     if (!open) return;
-    const panel = panelRef.current;
-    const focusables = () =>
-      panel
-        ? Array.from(
-            panel.querySelectorAll<HTMLElement>(
-              "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
-            ),
-          )
-        : [];
-    focusables()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
-      const items = focusables();
+      const items = focusablesIn(panelRef.current);
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -252,7 +277,7 @@ export default function Dialog({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   const scrim = (
     <div
@@ -262,11 +287,13 @@ export default function Dialog({
     />
   );
 
+  // §5 mobile: the Sheet WRAPPER is the one dialog (P3.17); a role here too
+  // doubled it for AT — K7 strict-mode caught the duplicate (P4.7).
   const panel = (
     <div
       ref={panelRef}
-      role="dialog"
-      aria-modal="true"
+      role={desktop ? "dialog" : undefined}
+      aria-modal={desktop ? true : undefined}
       aria-label={title}
       className="max-h-[85dvh] w-full overflow-y-auto rounded-md border border-border bg-surface-1 p-4 shadow-md"
     >

@@ -497,7 +497,8 @@
     },
     "dialog": {
       "close": "Close"
-    }
+    },
+    "fileLabel": "Choose a .xlsx or .csv file to import"
   },
   "kanban": {
     "picker": {
@@ -1065,7 +1066,8 @@
       "pipelineN": "Pipeline {n}",
       "dealsLabel": "Open deals: {count}",
       "probability": "Win chance: {p}%",
-      "empty": "No open deals in this pipeline yet — move a deal into a stage and it shows here."
+      "empty": "No open deals in this pipeline yet — move a deal into a stage and it shows here.",
+      "srItem": "{name}: {count} open deals, total {total}, win chance {p}%"
     },
     "empty": {
       "title": "Your numbers will live here",

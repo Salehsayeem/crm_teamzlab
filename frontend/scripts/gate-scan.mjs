@@ -32,6 +32,7 @@ const DIRS = ["app", "components"];
 
 function walk(dir, exts, out = []) {
   for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name.startsWith(".")) continue; // vendor + generated-output CSS (node_modules, .next) is out of gate scope — the gate reads SOURCE
     const p = join(dir, name);
     const st = statSync(p);
     if (st.isDirectory()) walk(p, exts, out);
@@ -113,13 +114,13 @@ function checkDecl(where, decl) {
   } else if (!TOKEN_PROPS.some((p) => v.includes(p))) {
     // Non-layout, non-compositor (colors/shadows): inventoried, not waived.
     console.log(`WARN: ${where}: ${prop} on non-token property set: ${value.trim().slice(0, 100)}`);
-    warnB += 1;
+    warnCount += 1;
   }
 }
 
 const cssFiles = walk(ROOT, [".css"]);
 let cssDecls = 0;
-let warnB = 0;
+let warnCount = 0;
 for (const file of cssFiles) {
   const src = stripComments(readFileSync(file, "utf-8"));
   const rel = file.replaceAll("\\", "/").slice(ROOT.length + 1);
@@ -147,15 +148,13 @@ for (const file of tsxFiles) {
   for (const m of src.matchAll(/transition-\[([^\]]+)\]/g)) {
     if (LAYOUT_PROPS.test(m[1])) fails_(`${rel}: transition-[${m[1]}] animates a LAYOUT property`);
   }
-  // transition-all: unbounded set, may include layout properties → FAIL.
-  for (const m of src.matchAll(/\btransition-all\b/g)) {
+  // transition-all: unbounded set, may include layout properties — FAIL.
+  if (/\btransition-all\b/.test(src)) {
     fails_(`${rel}: transition-all (unbounded property set — §4 requires explicit token props)`);
   }
   // Tailwind's color-transition utility set (§1 hover treatment, not layout
   // animation): inventoried for the report, flagged for the controller.
-  for (const m of src.matchAll(/\btransition-colors\b/g)) {
-    transitionColors.add(rel);
-  }
+  if (/\btransition-colors\b/.test(src)) transitionColors.add(rel);
   for (const m of src.matchAll(/\banimate-([\w-]+)/g)) {
     const cls = `animate-${m[1]}`;
     if (cls === "animate-none") continue;
@@ -165,7 +164,7 @@ for (const file of tsxFiles) {
 }
 
 const inventory = Object.entries(animateHits).map(([k, v]) => `${k}×${v} (${TAILWIND_ANIMATE_OK[k]})`).join(", ") || "none";
-console.log(`Scan B (motion properties): ${cssFiles.length} css files / ${cssDecls} css motion declarations over ${tsxFiles.length} tsx; animate-* inventory: ${inventory}; transition-colors files: ${transitionColors.size} (WARN inventory, report-filed)`);
+console.log(`Scan B (motion properties): ${cssFiles.length} css files / ${cssDecls} css motion declarations over ${tsxFiles.length} tsx; ${warnCount} non-token-transition WARN lines above; animate-* inventory: ${inventory}; transition-colors files: ${transitionColors.size} (WARN inventory, report-filed)`);
 
 if (fails > 0) {
   console.error(`gate-scan: ${fails} FAIL(s)`);

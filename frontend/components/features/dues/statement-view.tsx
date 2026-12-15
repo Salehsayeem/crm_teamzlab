@@ -180,7 +180,7 @@ export default function StatementView({ id }: { id: string }) {
                       {row.receipt_file_id ? (
                         <button
                           type="button"
-                          className="ms-auto h-8 rounded-sm px-2 text-xs font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                          className="ms-auto h-11 rounded-sm px-3 text-xs font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                           onClick={() => void openReceipt(row.receipt_file_id as string)}
                         >
                           {t("receiptView")}

@@ -128,6 +128,7 @@ export default function PaymentForm({
           autoComplete="off"
           placeholder="0.00"
           value={state.amount}
+          live
           error={
             state.amountError
               ? t(`amountErr.${state.amountError}`)
@@ -175,6 +176,7 @@ export default function PaymentForm({
           ref={fileInputRef}
           id="payment-receipt"
           type="file"
+          aria-label={t("receipt")}
           accept="image/png,image/jpeg,image/webp,application/pdf"
           className="w-full cursor-pointer rounded-sm border border-border bg-surface-2 p-2 text-sm text-ink file:mr-3 file:rounded-sm file:border-0 file:bg-surface-1 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
           onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
@@ -188,7 +190,7 @@ export default function PaymentForm({
             </span>
             <button
               type="button"
-              className="h-8 rounded-sm px-2 font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="h-11 rounded-sm px-3 font-medium underline transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               onClick={() => {
                 pickFile(null);
                 clearFileInput();
@@ -199,7 +201,7 @@ export default function PaymentForm({
           </div>
         ) : null}
         {state.receiptError ? (
-          <p id="payment-receipt-error" className="text-xs text-danger-text">
+          <p id="payment-receipt-error" aria-live="polite" className="text-xs text-danger-text">
             {t(`receiptErr.${state.receiptError}`)}
           </p>
         ) : null}

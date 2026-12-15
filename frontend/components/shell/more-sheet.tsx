@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Sheet } from "@/components/motion";
+import { focusablesIn } from "@/components/ui";
 import { NAV_ICONS, type BikriIcon } from "./icons";
 import { isActiveEntry, type NavEntry } from "./nav";
 
@@ -28,20 +29,31 @@ export default function MoreSheet({
   const t = useTranslations("shell");
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  // Focus lifecycle (P4.7): capture the trigger on open, restore on close.
+  // Per open transition only. Declared BEFORE the trap effect below: effects
+  // run in declaration order, and the trap focuses the sheet's first link on
+  // open — capturing after it would store the link (not the trigger) and the
+  // close-restore would .focus() a detached node (K7 gate caught exactly that).
+  useEffect(() => {
+    if (open) {
+      restoreRef.current = document.activeElement as HTMLElement | null;
+    } else {
+      restoreRef.current?.focus();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    const focusables = () =>
-      panel
-        ? Array.from(
-            panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
-          )
-        : [];
+    const focusables = () => focusablesIn(panel);
     focusables()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onDismiss();
+        onDismissRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -59,7 +71,7 @@ export default function MoreSheet({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onDismiss]);
+  }, [open]);
 
   return (
     <>

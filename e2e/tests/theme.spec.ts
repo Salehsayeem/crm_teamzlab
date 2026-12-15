@@ -8,7 +8,7 @@ async function pinLocaleEn(page: Page) {
     {
       name: "bikri-locale",
       value: encodeURIComponent(JSON.stringify({ state: { locale: "en" }, version: 0 })),
-      url: "http://localhost:3000",
+      url: `http://localhost:${process.env.PW_FE_PORT ?? "3000"}`,
     },
   ]);
 }

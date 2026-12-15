@@ -40,7 +40,7 @@ test.describe.configure({ mode: "serial" });
 // the config's backend webServer probes on /healthz). APIRequestContext with
 // the session bearer is test plumbing per the brief — lib/ and the app's own
 // fetch are untouched (rule 6 holds).
-const API = "http://127.0.0.1:8000";
+const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 
 const mk = (tag: string) => `LEAKPROBE-${tag}-${Math.random().toString(36).slice(2, 10)}`;
 const randPhone = () => `+88017${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;

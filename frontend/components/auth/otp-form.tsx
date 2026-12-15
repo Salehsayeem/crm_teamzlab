@@ -129,6 +129,7 @@ export default function OtpForm({
           value={code}
           onChange={setCode}
           error={failure !== null}
+          autoFocus={shakeKey > 0}
         />
       </Shake>
       {failure === "ERR_NO_WORKSPACE" ? (

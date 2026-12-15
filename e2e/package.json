@@ -4,7 +4,8 @@
   "private": true,
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "test": "playwright test",
+    "test": "node run-battery.mjs",
+    "test:pw": "playwright test",
     "test:offline": "corepack pnpm --dir ../frontend build && playwright test -c playwright.offline.config.ts -g \"p46 setup|C1|A1|A2\" && playwright test -c playwright.offline.config.ts -g \"p46 setup|A3|A4|A5\" && playwright test -c playwright.offline.config.ts -g \"p46 setup|A6|A7\" && playwright test -c playwright.offline.config.ts -g \"p46 setup|B1|B2|B5|B3|B4\""
   },
   "devDependencies": {
